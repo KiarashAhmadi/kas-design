@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Liquid Glass — Interactive Design System Showcase</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,GRAD,ROND@6..144,300..700,-50..100,0..100&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,-25..200&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="../resources/tokens.css" />
+
+  <style>
+    /* ── Adaptive Google Workspace Shell ── */
+    .shell {
+      display: grid;
+      min-height: 100dvh;
+      grid-template-columns: 84px minmax(0, 1fr);
+      grid-template-rows: 68px minmax(0, 1fr);
+      background: var(--md-sys-color-surface-container-low);
+    }
+
+    .topbar {
+      grid-column: 1 / -1;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 20px;
+      border-radius: 0;
+      border-top: 0;
+      border-inline: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 184px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: var(--glg-ai-gradient);
+      color: #fff;
+      box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.4), 0 3px 10px rgba(26,115,232,0.28);
+    }
+
+    .topbar-search {
+      flex: 1;
+      max-width: 580px;
+      height: 46px;
+      margin-inline: auto;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Navigation Rail (Desktop) ── */
+    .rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 10px 20px;
+    }
+
+    .rail-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 64px;
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      font-family: var(--glg-font-sans);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .rail-pill {
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 32px;
+      border-radius: var(--glg-shape-full);
+      transition:
+        background-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast),
+        transform var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast);
+    }
+
+    .rail-item:hover .rail-pill {
+      background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+    }
+
+    .rail-item[aria-current='page'] {
+      color: var(--md-sys-color-on-surface);
+    }
+
+    .rail-item[aria-current='page'] .rail-pill {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+    }
+
+    /* ── Rounded Tonal Workspace Content Sheet ── */
+    .canvas {
+      min-height: 0;
+      margin: 0 16px 16px 0;
+      padding: 28px 32px 48px;
+      border-radius: 26px;
+      background: var(--md-sys-color-surface-container-lowest);
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* ── Hero Stage (gives Clear Glass rich Google-toned color to bend) ── */
+    .hero-stage {
+      position: relative;
+      overflow: hidden;
+      border-radius: 28px;
+      padding: 36px;
+      color: #ffffff;
+      background: #0b2454;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+      gap: 28px;
+      align-items: center;
+    }
+
+    .hero-mesh {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(60% 90% at 12% 18%, rgba(26, 115, 232, 0.92), transparent 68%),
+        radial-gradient(50% 80% at 88% 12%, rgba(101, 85, 235, 0.85), transparent 62%),
+        radial-gradient(45% 75% at 74% 92%, rgba(20, 184, 166, 0.72), transparent 65%),
+        radial-gradient(40% 60% at 24% 88%, rgba(56, 189, 248, 0.55), transparent 65%);
+    }
+
+    .hero-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(circle at 65% 50%, #000 18%, transparent 78%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      padding: 5px 12px;
+      border-radius: var(--glg-shape-full);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(10px);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .hero-glass-btn {
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.18) !important;
+      border-color: rgba(255, 255, 255, 0.28) !important;
+      box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.55), 0 8px 24px rgba(0,0,0,0.18) !important;
+    }
+
+    .hero-widget {
+      position: relative;
+      z-index: 1;
+      padding: 22px;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.26);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 16px 40px rgba(4, 15, 42, 0.28);
+    }
+
+    /* ── Section Layout & Tonal Cards (Plain surfaces, no glass soup) ── */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .tonal-card {
+      padding: 22px;
+      border-radius: 22px;
+      background: var(--md-sys-color-surface-container-low);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Material Outlined Input & Expressive Switch ── */
+    .glg-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .glg-input {
+      height: 48px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--md-sys-color-outline);
+      background: var(--md-sys-color-surface-container-lowest);
+      color: var(--md-sys-color-on-surface);
+      font-family: var(--glg-font-sans);
+      font-size: 0.9375rem;
+      outline: none;
+      transition:
+        border-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast),
+        box-shadow var(--glg-dur-effects-fast) var(--glg-spring-effects-fast);
+    }
+
+    .glg-input:focus {
+      border-color: var(--md-sys-color-primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent);
+    }
+
+    .glg-switch {
+      position: relative;
+      width: 52px;
+      height: 32px;
+      border-radius: 9999px;
+      border: 2px solid var(--md-sys-color-outline);
+      background: var(--md-sys-color-surface-container-highest);
+      cursor: pointer;
+      padding: 0;
+      transition:
+        background-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast),
+        border-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast);
+    }
+
+    .glg-switch-thumb {
+      position: absolute;
+      top: 50%;
+      left: 6px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: var(--md-sys-color-outline);
+      transform: translateY(-50%);
+      transition:
+        transform var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast),
+        width var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast),
+        height var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast),
+        background-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast);
+    }
+
+    .glg-switch[aria-checked='true'] {
+      background: var(--md-sys-color-primary);
+      border-color: var(--md-sys-color-primary);
+    }
+
+    .glg-switch[aria-checked='true'] .glg-switch-thumb {
+      width: 24px;
+      height: 24px;
+      background: var(--md-sys-color-on-primary);
+      transform: translate(16px, -50%);
+    }
+
+    /* ── Swatches ── */
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .swatch {
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--glg-glass-border);
+      display: flex;
+      align-items: flex-end;
+      padding: 6px 8px;
+      font-size: 0.6875rem;
+      font-family: var(--glg-font-mono);
+    }
+
+    /* ── Frosted Dialog & Inverse Glass Snackbar ── */
+    dialog.glg-dialog {
+      margin: auto;
+      padding: 24px;
+      width: min(448px, calc(100vw - 32px));
+      color: var(--md-sys-color-on-surface);
+    }
+
+    dialog.glg-dialog::backdrop {
+      background: var(--md-sys-color-scrim);
+      backdrop-filter: blur(4px);
+    }
+
+    dialog.glg-dialog[open] {
+      animation: glg-dlg-in var(--glg-dur-spatial-default) var(--glg-spring-spatial-default) both;
+    }
+
+    @keyframes glg-dlg-in {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .snackbar {
+      position: fixed;
+      left: 100px;
+      bottom: 24px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 12px 10px 18px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--md-sys-color-inverse-surface) 92%, transparent);
+      color: var(--md-sys-color-inverse-on-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--glg-shadow-3);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(16px);
+      transition:
+        transform var(--glg-dur-spatial-default) var(--glg-spring-spatial-default),
+        opacity var(--glg-dur-effects-default) var(--glg-spring-effects-default);
+    }
+
+    .snackbar[data-open='true'] {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .hero-stage { grid-template-columns: 1fr; padding: 24px; }
+    }
+
+    @media (max-width: 768px) {
+      .shell { grid-template-columns: 1fr; }
+      .rail {
+        position: fixed;
+        left: 14px;
+        right: 14px;
+        bottom: 14px;
+        z-index: 40;
+        flex-direction: row;
+        justify-content: space-around;
+        padding: 8px 12px;
+        border-radius: 9999px;
+      }
+      .rail-fab-wrap { display: none; }
+      .canvas { margin: 0; border-radius: 22px 22px 0 0; padding: 20px 16px 96px; }
+      .snackbar { left: 16px; right: 16px; bottom: 88px; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- ── Sticky Floating Glass Top App Bar ── -->
+    <header class="topbar glg-glass-bar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <span class="material-symbols-rounded glg-icon-filled" style="font-size:20px">auto_awesome</span>
+        </span>
+        <span class="glg-title-medium">Google Liquid Glass</span>
+      </div>
+
+      <search class="glg-search topbar-search" role="search">
+        <span class="material-symbols-rounded" style="color: var(--md-sys-color-on-surface-variant)" aria-hidden="true">search</span>
+        <input type="search" placeholder="Search components, tokens, and patterns" aria-label="Search showcase" />
+        <button class="glg-btn glg-btn-icon glg-btn-sm glg-btn-text" aria-label="Filter results" data-glg-ripple>
+          <span class="material-symbols-rounded" aria-hidden="true">tune</span>
+        </button>
+      </search>
+
+      <div class="topbar-actions">
+        <button id="themeToggle" class="glg-btn glg-btn-icon glg-btn-tonal" aria-label="Toggle dark theme" data-glg-ripple>
+          <span class="material-symbols-rounded" id="themeIcon" aria-hidden="true">dark_mode</span>
+        </button>
+        <button id="openDialogBtn" class="glg-btn glg-btn-filled" data-glg-ripple>
+          <span class="material-symbols-rounded" aria-hidden="true">rocket_launch</span>
+          Try dialog
+        </button>
+      </div>
+    </header>
+
+    <!-- ── Navigation Rail (becomes Floating Glass Dock on mobile) ── -->
+    <nav class="rail" aria-label="Primary navigation">
+      <div class="rail-fab-wrap" style="margin-bottom: 10px;">
+        <button id="fabBtn" class="glg-fab" aria-label="Create new project" style="padding: 0; width: 56px;" data-glg-ripple>
+          <span class="material-symbols-rounded" style="font-size: 24px;" aria-hidden="true">add</span>
+        </button>
+      </div>
+      <button class="rail-item" aria-current="page" data-nav="home">
+        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">home</span></span>
+        <span>Home</span>
+      </button>
+      <button class="rail-item" data-nav="components">
+        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">widgets</span></span>
+        <span>Controls</span>
+      </button>
+      <button class="rail-item" data-nav="tokens">
+        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">palette</span></span>
+        <span>Tokens</span>
+      </button>
+      <button class="rail-item" data-nav="motion">
+        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">animation</span></span>
+        <span>Motion</span>
+      </button>
+    </nav>
+
+    <!-- ── Main Workspace Content Sheet (Tonal Surface Container Lowest) ── -->
+    <main class="canvas">
+      <!-- Hero Stage: Clear Optical Glass & Frosted Glass Card over Vivid Google Mesh -->
+      <section class="hero-stage" aria-label="Design system overview">
+        <div class="hero-mesh" aria-hidden="true"></div>
+        <div class="hero-grid" aria-hidden="true"></div>
+
+        <div class="hero-content">
+          <span class="hero-eyebrow">
+            <span class="material-symbols-rounded glg-icon-filled" style="font-size: 16px;" aria-hidden="true">lens_blur</span>
+            Material 3 Expressive × Optical Glass
+          </span>
+          <h1 class="glg-display-medium" style="margin: 0;">Calibrated glass, unmistakably Google</h1>
+          <p class="glg-body-large" style="margin: 0; max-width: 52ch; color: rgba(255,255,255,0.88);">
+            Tonal surfaces structure the workspace while optical glass elevates controls, travelling lenses, and floating overlays — powered by Google Sans Flex and dual-family M3 Expressive springs.
+          </p>
+          <div class="row" style="margin-top: 8px;">
+            <button id="deployBtn" class="glg-btn glg-btn-lg glg-btn-filled" style="--glg-tint: #ffffff; color: #041e49;" data-glg-ripple>
+              <span class="material-symbols-rounded" id="deployIcon" aria-hidden="true">arrow_forward</span>
+              <span id="deployLabel">Deploy preview</span>
+            </button>
+            <button id="snackbarBtn" class="glg-btn glg-btn-lg glg-btn-glass hero-glass-btn" data-glg-ripple data-glg-specular>
+              <span class="material-symbols-rounded" aria-hidden="true">notifications</span>
+              Trigger snackbar
+            </button>
+          </div>
+        </div>
+
+        <aside class="glg-glass-card hero-widget" data-glg-specular>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <span class="glg-label-medium" style="opacity: 0.85;">OPTICAL CALIBRATION</span>
+            <span class="material-symbols-rounded glg-icon-filled" style="font-size: 20px;" aria-hidden="true">verified</span>
+          </div>
+          <p class="glg-display-medium glg-mono" style="margin: 0; font-size: 2.25rem;">4.5:1+</p>
+          <p class="glg-body-small" style="margin: 6px 0 14px; opacity: 0.85;">
+            Zero chromatic noise on text · Spatial springs for geometry · Critically damped effects for color
+          </p>
+          <div class="row" style="justify-content: space-between; font-size: 0.75rem; opacity: 0.9;">
+            <span>Seed: <code class="glg-mono">#0B57D0</code></span>
+            <span>Font: Google Sans Flex</span>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Section Header with Travelling Glass Lens Tabs -->
+      <section aria-label="Interactive controls">
+        <div class="section-head" style="margin-bottom: 18px;">
+          <div>
+            <h2 class="glg-headline-small" style="margin: 0;">Interactive controls</h2>
+            <p class="glg-body-medium" style="margin: 4px 0 0; color: var(--md-sys-color-on-surface-variant);">
+              Press any pill to feel shape morphing (<code>full → 12px</code>) and pointer-origin Refractive Glass Ripple.
+            </p>
+          </div>
+
+          <div class="glg-tabs" role="tablist" aria-label="View range" data-glg-tabs>
+            <button class="glg-tab" role="tab" aria-selected="true" data-range="day" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">today</span>
+              Day
+            </button>
+            <button class="glg-tab" role="tab" aria-selected="false" data-range="week" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">date_range</span>
+              Week
+            </button>
+            <button class="glg-tab" role="tab" aria-selected="false" data-range="month" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
+              Month
+            </button>
+          </div>
+        </div>
+
+        <!-- Plain Tonal Cards (Demonstrating strict glass restraint on structured data) -->
+        <div class="card-grid">
+          <article class="tonal-card">
+            <h3 class="glg-title-medium" style="margin: 0;">Five emphasis tiers</h3>
+            <p class="glg-body-small" style="margin: -8px 0 0; color: var(--md-sys-color-on-surface-variant);">
+              Uniform 40px row height · sentence case · 8px spacing.
+            </p>
+            <div class="row">
+              <button class="glg-btn glg-btn-filled" data-glg-ripple>Save</button>
+              <button class="glg-btn glg-btn-tonal" data-glg-ripple>Share</button>
+              <button class="glg-btn glg-btn-outlined" data-glg-ripple>Compare</button>
+              <button class="glg-btn glg-btn-text" data-glg-ripple>Cancel</button>
+            </div>
+            <div class="row">
+              <button class="glg-btn glg-btn-error" data-glg-ripple>Delete draft</button>
+              <button class="glg-btn glg-btn-filled" disabled>Disabled</button>
+            </div>
+          </article>
+
+          <article class="tonal-card">
+            <h3 class="glg-title-medium" style="margin: 0;">Connected button group &amp; switch</h3>
+            <p class="glg-body-small" style="margin: -8px 0 0; color: var(--md-sys-color-on-surface-variant);">
+              Outer capsule corners with inner 8px morphing segments.
+            </p>
+            <div class="row" style="justify-content: space-between;">
+              <div class="glg-btn-group" role="toolbar" aria-label="Alignment">
+                <button class="glg-btn glg-btn-icon" aria-pressed="true" aria-label="Align left" data-group-item data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">format_align_left</span>
+                </button>
+                <button class="glg-btn glg-btn-icon" aria-pressed="false" aria-label="Align center" data-group-item data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">format_align_center</span>
+                </button>
+                <button class="glg-btn glg-btn-icon" aria-pressed="false" aria-label="Align right" data-group-item data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">format_align_right</span>
+                </button>
+              </div>
+
+              <label style="display: inline-flex; align-items: center; gap: 10px; cursor: pointer;">
+                <span class="glg-label-large">Auto-sync</span>
+                <button id="demoSwitch" type="button" role="switch" aria-checked="true" class="glg-switch">
+                  <span class="glg-switch-thumb" aria-hidden="true"></span>
+                </button>
+              </label>
+            </div>
+          </article>
+
+          <article class="tonal-card">
+            <h3 class="glg-title-medium" style="margin: 0;">Tonal surface ladder &amp; field</h3>
+            <div class="swatch-row" aria-label="Material 3 tonal surface container steps">
+              <div class="swatch glg-surface-lowest">Low0</div>
+              <div class="swatch glg-surface-low">Low</div>
+              <div class="swatch glg-surface">Base</div>
+              <div class="swatch glg-surface-high">High</div>
+              <div class="swatch glg-surface-highest">Max</div>
+            </div>
+            <div class="glg-field">
+              <label for="projectName" class="glg-label-medium" style="color: var(--md-sys-color-on-surface-variant);">Workspace name</label>
+              <input id="projectName" class="glg-input" type="text" value="Q4 Product Design" />
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ── Material Frosted Glass Dialog (Trailing-right sentence-case verbs) ── -->
+  <dialog id="demoDialog" class="glg-glass-overlay glg-dialog" aria-labelledby="dlgTitle" aria-describedby="dlgDesc">
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+      <span class="material-symbols-rounded" style="font-size: 24px; color: var(--md-sys-color-primary);" aria-hidden="true">inventory_2</span>
+      <h2 id="dlgTitle" class="glg-headline-small" style="margin: 0;">Archive workspace?</h2>
+    </div>
+    <p id="dlgDesc" class="glg-body-medium" style="margin: 0 0 24px; color: var(--md-sys-color-on-surface-variant);">
+      Collaborators can still view archived files in read-only mode. You can restore this workspace at any time.
+    </p>
+    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+      <button id="dlgCancel" class="glg-btn glg-btn-text" data-glg-ripple>Cancel</button>
+      <button id="dlgConfirm" class="glg-btn glg-btn-filled" data-glg-ripple>Archive workspace</button>
+    </div>
+  </dialog>
+
+  <!-- ── Inverse Frosted Glass Snackbar ── -->
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite" data-open="false">
+    <span id="snackbarText" class="glg-body-medium">Workspace archived</span>
+    <button id="snackbarUndo" class="glg-btn glg-btn-sm glg-btn-text" style="color: var(--md-sys-color-inverse-primary);" data-glg-ripple>Undo</button>
+  </div>
+
+  <script type="module">
+    import { initGoogleLiquidGlass } from '../resources/glass-motion.js';
+
+    initGoogleLiquidGlass();
+
+    // Theme toggle
+    const root = document.documentElement;
+    const themeIcon = document.getElementById('themeIcon');
+    const isDark = () =>
+      root.dataset.theme === 'dark' ||
+      (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+    const syncThemeIcon = () => {
+      themeIcon.textContent = isDark() ? 'light_mode' : 'dark_mode';
+    };
+    syncThemeIcon();
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      root.dataset.theme = isDark() ? 'light' : 'dark';
+      syncThemeIcon();
+    });
+
+    // Travelling Tabs selection
+    document.querySelectorAll('[data-glg-tabs] [role="tab"]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const list = tab.closest('[data-glg-tabs]');
+        list.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      });
+    });
+
+    // Navigation Rail active toggle
+    document.querySelectorAll('.rail-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.rail-item').forEach((i) => i.removeAttribute('aria-current'));
+        item.setAttribute('aria-current', 'page');
+      });
+    });
+
+    // Connected Button Group
+    document.querySelectorAll('[data-group-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const group = btn.closest('.glg-btn-group');
+        group.querySelectorAll('[data-group-item]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+
+    // Expressive Switch
+    const sw = document.getElementById('demoSwitch');
+    sw.addEventListener('click', () => {
+      sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true'));
+    });
+
+    // Async Action Pill Demo
+    const deployBtn = document.getElementById('deployBtn');
+    const deployIcon = document.getElementById('deployIcon');
+    const deployLabel = document.getElementById('deployLabel');
+    let deploying = false;
+    deployBtn.addEventListener('click', () => {
+      if (deploying) return;
+      deploying = true;
+      deployBtn.setAttribute('aria-busy', 'true');
+      deployBtn.setAttribute('aria-pressed', 'true');
+      deployIcon.textContent = 'progress_activity';
+      deployLabel.textContent = 'Deploying…';
+      setTimeout(() => {
+        deployBtn.removeAttribute('aria-busy');
+        deployIcon.textContent = 'check_circle';
+        deployIcon.classList.add('glg-icon-filled');
+        deployLabel.textContent = 'Deployed';
+        showSnackbar('Preview deployed to staging');
+        setTimeout(() => {
+          deploying = false;
+          deployBtn.removeAttribute('aria-pressed');
+          deployIcon.classList.remove('glg-icon-filled');
+          deployIcon.textContent = 'arrow_forward';
+          deployLabel.textContent = 'Deploy preview';
+        }, 2200);
+      }, 1100);
+    });
+
+    // Dialog & Snackbar
+    const dlg = document.getElementById('demoDialog');
+    const snack = document.getElementById('snackbar');
+    const snackText = document.getElementById('snackbarText');
+    let snackTimer;
+
+    function showSnackbar(message) {
+      snackText.textContent = message;
+      snack.dataset.open = 'true';
+      clearTimeout(snackTimer);
+      snackTimer = setTimeout(() => { snack.dataset.open = 'false'; }, 3800);
+    }
+
+    document.getElementById('openDialogBtn').addEventListener('click', () => dlg.showModal());
+    document.getElementById('dlgCancel').addEventListener('click', () => dlg.close());
+    document.getElementById('dlgConfirm').addEventListener('click', () => {
+      dlg.close();
+      showSnackbar('Workspace archived');
+    });
+    document.getElementById('snackbarBtn').addEventListener('click', () => showSnackbar('Draft saved automatically'));
+    document.getElementById('fabBtn').addEventListener('click', () => showSnackbar('New workspace created'));
+    document.getElementById('snackbarUndo').addEventListener('click', () => {
+      snack.dataset.open = 'false';
+    });
+  </script>
+</body>
+</html>

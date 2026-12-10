@@ -1,0 +1,22 @@
+<!--
+  Google Liquid Glass — Calibrated Optical Rim Refraction Filter (Optional)
+  Embed once inside <body> (hidden) to add gentle, zero-chromatic-aberration
+  optical lens bending to hero glass controls in browsers supporting SVG backdrop filters:
+    backdrop-filter: url(#glg-rim-refract) blur(12px) saturate(165%);
+  Browsers without SVG backdrop-filter gracefully fall back to blur() + saturate().
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <defs>
+    <!-- Subtle calibrated refraction: low scale (8) keeps UI text crisp and distortion-free -->
+    <filter id="glg-rim-refract" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.012" numOctaves="2" seed="7" result="softWave" />
+      <feGaussianBlur in="softWave" stdDeviation="3.5" result="smoothMap" />
+      <feDisplacementMap in="SourceGraphic" in2="smoothMap" scale="8" xChannelSelector="R" yChannelSelector="G" result="refracted" />
+      <feSpecularLighting in="smoothMap" surfaceScale="1.6" specularConstant="0.45" specularExponent="28" lighting-color="#ffffff" result="rimLight">
+        <fePointLight x="-120" y="-160" z="220" />
+      </feSpecularLighting>
+      <feComposite in="rimLight" in2="SourceAlpha" operator="in" result="clippedLight" />
+      <feBlend in="refracted" in2="clippedLight" mode="soft-light" />
+    </filter>
+  </defs>
+</svg>
