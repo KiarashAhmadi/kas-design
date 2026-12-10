@@ -1,6 +1,6 @@
 # kas-design
 
-A framework-agnostic frontend design system and reusable AI agent skill (**`google-liquid-glass`**) combining **Google Material 3 Expressive** with **calibrated optical glass**.
+A framework-agnostic frontend design system and reusable Google Antigravity skill (**`google-liquid-glass`**) combining **Google Material 3 Expressive** with **calibrated optical glass**.
 
 > **Design thesis:** Tonal surfaces structure the workspace; calibrated optical glass elevates controls, travelling lenses, and floating overlays.
 
@@ -31,35 +31,55 @@ kas-design/
         └── showcase.html            # Live interactive reference page
 ```
 
-## Quick Start
+## Install in Google Antigravity
 
-### Preview the showcase
-Open [`skills/google-liquid-glass/examples/showcase.html`](skills/google-liquid-glass/examples/showcase.html) via any local HTTP server (required for ES modules):
+Works across **Antigravity App**, **Antigravity IDE**, and **Antigravity CLI**.
+
+### Option 1 — Global install (recommended, all workspaces)
+
+Clone this repository and link (or copy) the skill into `~/.gemini/config/skills/`:
+
+```bash
+git clone https://github.com/KiarashAhmadi/kas-design.git
+mkdir -p ~/.gemini/config/skills
+ln -s "$(pwd)/kas-design/skills/google-liquid-glass" ~/.gemini/config/skills/google-liquid-glass
+```
+
+*(Prefer registering without symlinks? Add `"entries": [{ "path": "/path/to/kas-design/skills" }]` to `~/.gemini/config/skills.json`. Run `git pull` inside `kas-design` anytime to update.)*
+
+### Option 2 — Single-project install (team sharing & Remote Agents)
+
+Copy the skill folder into your project's `.agents/skills/` directory and commit it:
+
+```bash
+mkdir -p .agents/skills
+cp -r /path/to/kas-design/skills/google-liquid-glass .agents/skills/
+```
+
+For personal use in remote sessions, you can also upload the skill under **Customizations → Skills**.
+
+### Verify installation
+
+- **Antigravity App / IDE:** Open **Customizations → Skills** in the sidebar and confirm `google-liquid-glass` appears.
+- **Antigravity CLI:** Run `/skills reload` (or start a new conversation) to register the slash command.
+
+## Use in Google Antigravity
+
+Once installed, trigger the skill in any web app conversation:
+
+- **Slash command (App & CLI):**
+  ```text
+  /google-liquid-glass Build a responsive analytics dashboard with light and dark mode
+  ```
+- **Prompt mention (all surfaces):**
+  > *"Use the `google-liquid-glass` skill to design and build the frontend for this web app."*
+- **Automatic activation:** Ask for a Google-style glass or Material 3 Expressive frontend—Antigravity discovers the skill from its description and loads it automatically.
+
+## Preview the Showcase Locally
+
+Serve the repository with any local HTTP server (required for ES modules) to interact with the reference showcase:
 
 ```bash
 python3 -m http.server 8000
-# Visit http://localhost:8000/skills/google-liquid-glass/examples/showcase.html
+# Open http://localhost:8000/skills/google-liquid-glass/examples/showcase.html
 ```
-
-### Use the skill across any web project
-
-**Global setup (all workspaces):**
-Clone this repo and point `~/.gemini/config/skills.json` to its `skills/` folder:
-
-```bash
-gh repo clone KiarashAhmadi/kas-design
-```
-
-```json
-{
-  "entries": [
-    { "path": "/path/to/kas-design/skills" }
-  ]
-}
-```
-
-**Single-project setup:**
-Copy `skills/google-liquid-glass/` into `.agents/skills/google-liquid-glass/` inside your project.
-
-Then prompt your agent:
-> *"Use the `google-liquid-glass` skill to build the frontend for this web app."*
