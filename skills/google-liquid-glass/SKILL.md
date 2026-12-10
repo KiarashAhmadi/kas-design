@@ -2,20 +2,20 @@
 name: google-liquid-glass
 description: >-
   Builds web app frontends using Google Liquid Glass — a framework-agnostic design
-  language fusing the optical refraction, physical depth, and one-verb clarity of
-  Liquid Glass UI (liquidglass.onemorethink.dev) with Google's Material 3 Expressive
-  design language (Google Blue tonal surfaces, Google Sans Flex typography, Material
-  Symbols Rounded, shape morphing, spatial/effects spring physics, and Google Workspace
-  layout patterns). Use whenever the user asks to design, build, restyle, or prototype
-  the frontend of any web app (HTML/CSS/JS, React, Next.js, Vue, Svelte, Tailwind) with
-  a modern Google-style glass aesthetic, Material 3 Expressive glass UI, or this design system.
+  language combining calibrated optical glass, physical depth, and one-verb component
+  clarity with Google's Material 3 Expressive design language (Google Blue tonal surfaces,
+  Google Sans Flex typography, Material Symbols Rounded, shape morphing, spatial/effects
+  spring physics, and Google Workspace layout patterns). Use whenever the user asks to
+  design, build, restyle, or prototype the frontend of any web app (HTML/CSS/JS, React,
+  Next.js, Vue, Svelte, Tailwind) with a modern Google-style glass aesthetic, Material 3
+  Expressive glass UI, or this design system.
 ---
 
 # Google Liquid Glass — Frontend Design Skill
 
-A framework-agnostic frontend design system fusing the calibrated optical craft of **Liquid Glass UI** (`liquidglass.onemorethink.dev`) with **Google's Material 3 Expressive** design language.
+A framework-agnostic frontend design system combining **calibrated optical glass** with **Google's Material 3 Expressive** design language.
 
-> **Core Aesthetic Thesis:** *Tonal surfaces structure the workspace; calibrated optical glass elevates the controls and floating surfaces.* Warm, legible, geometric, human, and physically responsive — never wet Apple jelly, never cold Vercel hairlines, never glass-on-glass visual noise.
+> **Core Aesthetic Thesis:** *Tonal surfaces structure the workspace; calibrated optical glass elevates controls, travelling lenses, and floating overlays.* Warm, legible, geometric, human, and physically responsive — never jelly-like wobble, never monochrome hairline clutter, never glass-on-glass visual noise.
 
 ---
 
@@ -72,8 +72,6 @@ Read [references/components.md](./references/components.md) for exact markup, CS
 | **Expand** | Progressive disclosure list / FAQ | `GlassAccordion` (tonal cards that part & morph corner radii) | Surface Container → Elevated Glass |
 | **Tag** | Short 1-word status or filter label | `GlassChip` / `StatusBadge` (sentence case, `8px` or `full` radius) | Tonal Container (optional glass over media) |
 
-> **Using React 19 + WebGL2?** If the project explicitly wants real WebGL2 shaders via `bilalgursen/liquid-glass`, read [references/liquid-glass-delta.md](./references/liquid-glass-delta.md#3-pairing-with-bilalgursenliquid-glass-optional-webgl2-react-mode) for the exact `optics`, color, typography, and UX overrides that convert it into Google Liquid Glass.
-
 ---
 
 ## 3. Before You Finish — Verification Audit
@@ -100,7 +98,6 @@ Inspect every generated screen against this table and fix any mismatch before fi
 - **Tokens, Color, Type, Shape & Springs:** [references/design-tokens.md](./references/design-tokens.md)
 - **Component Cookbook & Accessibility:** [references/components.md](./references/components.md)
 - **Google Workspace & Adaptive Layouts:** [references/layout-patterns.md](./references/layout-patterns.md)
-- **Liquid Glass → Google Design Language Delta & WebGL2 Bridge:** [references/liquid-glass-delta.md](./references/liquid-glass-delta.md)
 - **Drop-In Stylesheet:** [resources/tokens.css](./resources/tokens.css)
 - **Zero-Dependency Motion & Ripple Runtime:** [resources/glass-motion.js](./resources/glass-motion.js)
 - **Calibrated SVG Rim Refraction Filter:** [resources/glass-refraction.svg](./resources/glass-refraction.svg)

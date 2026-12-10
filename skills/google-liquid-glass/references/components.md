@@ -1,6 +1,6 @@
 # Component Cookbook — Google Liquid Glass
 
-Every component owns **one clear verb** (preserving Liquid Glass UI's zero-overlap discipline) while adopting **Google Material 3 Expressive** visual hierarchy, sentence-case UX writing, and accessibility conventions.
+Every component owns **one clear verb** (a zero-overlap component taxonomy) while adopting **Google Material 3 Expressive** visual hierarchy, sentence-case UX writing, and accessibility conventions.
 
 All snippets work in plain HTML + `tokens.css` + `glass-motion.js`, and map 1:1 to React/Vue/Svelte/Tailwind CSS v4.
 

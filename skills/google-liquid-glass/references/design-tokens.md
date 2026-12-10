@@ -1,6 +1,6 @@
 # Design Tokens — Google Liquid Glass
 
-Complete token architecture combining **Material 3 Expressive** (dynamic tonal surfaces, Google Sans Flex 6-axis variable type, expressive corner scale + morphing, dual-family springs, state layers) with **calibrated optical glass** derived from `liquidglass.onemorethink.dev`.
+Complete token architecture combining **Material 3 Expressive** (dynamic tonal surfaces, Google Sans Flex 6-axis variable type, expressive corner scale + morphing, dual-family springs, state layers) with **calibrated optical glass** materials.
 
 ---
 
