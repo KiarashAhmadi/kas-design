@@ -1,0 +1,1360 @@
+/* ==========================================================================
+   Google Liquid Glass — Zero-Build Interactive Showcase Stylesheet
+   Google Workspace Adaptive Shell · Optical Refraction Stages · Cohesion Lab
+   Strict Material Discipline: Tonal shell, NEVER glass on sidebars/panes,
+   NEVER glass-on-glass, NEVER isolation/z-index stacking traps over WebGL2.
+   ========================================================================== */
+
+:root {
+  --sc-rail-w: 80px;
+  --sc-rail-expanded-w: 256px;
+  --sc-topbar-h: 64px;
+  --sc-pane-radius: 24px;
+  --sc-transition-spatial: var(--glg-dur-spatial-default, 431ms) var(--glg-spring-spatial-default);
+  --sc-transition-effects: var(--glg-dur-effects-fast, 138ms) var(--glg-spring-effects-fast);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--sc-topbar-h) + 20px);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   Live A11y Simulation Overrides (mirrors system prefers-* media queries)
+   ========================================================================== */
+
+:root[data-glg-reduced-motion='true'] *,
+:root[data-glg-reduced-motion='true'] *::before,
+:root[data-glg-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-glg-reduced-transparency='true'] canvas[data-glg-engine-canvas] {
+  display: none !important;
+}
+
+:root[data-glg-reduced-transparency='true'] .glg-glass-clear,
+:root[data-glg-reduced-transparency='true'] .glg-glass-card,
+:root[data-glg-reduced-transparency='true'] .glg-glass-overlay,
+:root[data-glg-reduced-transparency='true'] .glg-glass-bar,
+:root[data-glg-reduced-transparency='true'] .glg-btn-glass,
+:root[data-glg-reduced-transparency='true'] .glg-btn-clear,
+:root[data-glg-reduced-transparency='true'] .glg-btn-tinted,
+:root[data-glg-reduced-transparency='true'] .glg-tabs-lens,
+:root[data-glg-reduced-transparency='true'] .glg-search-pill,
+:root[data-glg-reduced-transparency='true'] .glg-search-layer,
+:root[data-glg-reduced-transparency='true'] .glg-select-trigger,
+:root[data-glg-reduced-transparency='true'] .glg-popup-surface,
+:root[data-glg-reduced-transparency='true'] .glg-dialog,
+:root[data-glg-reduced-transparency='true'] .glg-fab,
+:root[data-glg-reduced-transparency='true'] .glg-badge-glass,
+:root[data-glg-reduced-transparency='true'] .glg-slide-thumb,
+:root[data-glg-reduced-transparency='true'] .glg-carousel-nav,
+:root[data-glg-reduced-transparency='true'] .glg-carousel-dots,
+:root[data-glg-reduced-transparency='true'] .sc-droplet,
+:root[data-glg-reduced-transparency='true'] [data-glg-surface] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline-variant) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+/* ==========================================================================
+   1. Google Workspace Adaptive Shell (M3 Tonal Structure — NO Glass)
+   ========================================================================== */
+
+.sc-shell {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: var(--sc-rail-w) minmax(0, 1fr);
+  grid-template-rows: var(--sc-topbar-h) minmax(0, 1fr);
+  background: var(--md-sys-color-surface-container-low);
+  transition: grid-template-columns var(--sc-transition-spatial);
+}
+
+.sc-shell[data-rail-expanded='true'] {
+  grid-template-columns: var(--sc-rail-expanded-w) minmax(0, 1fr);
+}
+
+/* 64px Workspace Top App Bar (Tonal surface so 56px GlassSearch floats cleanly without glass-on-glass) */
+.sc-topbar {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--sc-topbar-h);
+  display: grid;
+  grid-template-columns: auto minmax(220px, 580px) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 0 18px 0 14px;
+  background: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color var(--sc-transition-effects),
+    border-color var(--sc-transition-effects),
+    box-shadow var(--sc-transition-effects);
+}
+
+.sc-topbar[data-scrolled='true'] {
+  border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
+}
+
+.sc-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sc-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--glg-ai-gradient);
+  color: #ffffff;
+  flex-shrink: 0;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.44),
+    0 3px 10px color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+}
+
+.sc-brand-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+  display: block;
+  line-height: 1.1;
+}
+
+.sc-topbar-search {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  justify-self: center;
+}
+
+/* Override GlassSearch inside topbar so it sits at crisp 56px Google Workspace height */
+.sc-topbar-search .glg-search-root {
+  max-width: 100%;
+}
+
+.sc-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Live Telemetry Pill in Topbar */
+.sc-telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--glg-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--glg-font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-transition-effects),
+    border-color var(--sc-transition-effects);
+}
+
+.sc-telemetry-pill:hover {
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.sc-telemetry-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--md-sys-color-tertiary);
+  flex-shrink: 0;
+  transition: background-color var(--sc-transition-effects);
+}
+
+.sc-telemetry-dot[data-active='true'] {
+  background: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
+}
+
+/* ── Navigation Rail (80px desktop, expands to 256px drawer; Floating Glass Dock on mobile) ── */
+.sc-rail {
+  position: sticky;
+  top: var(--sc-topbar-h);
+  z-index: 20;
+  height: calc(100dvh - var(--sc-topbar-h));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px 20px;
+  background: var(--md-sys-color-surface-container-low);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail {
+  align-items: stretch;
+  padding: 12px 14px 20px;
+}
+
+.sc-rail-fab-slot {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-fab-slot {
+  justify-content: flex-start;
+}
+
+.sc-rail-section-label {
+  display: none;
+  padding: 10px 14px 4px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-section-label {
+  display: block;
+}
+
+.sc-rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 60px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--glg-shape-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--glg-font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color var(--sc-transition-effects),
+    background-color var(--sc-transition-effects);
+}
+
+.sc-rail-pill {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: var(--glg-shape-full);
+  transition:
+    background-color var(--sc-transition-effects),
+    color var(--sc-transition-effects);
+}
+
+.sc-rail-item:hover .sc-rail-pill {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.sc-rail-item[aria-current='page'] {
+  color: var(--md-sys-color-on-surface);
+}
+
+.sc-rail-item[aria-current='page'] .sc-rail-pill {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.sc-rail-count {
+  display: none;
+  margin-left: auto;
+  font-family: var(--glg-font-mono);
+  font-size: 0.72rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Expanded 256px Workspace Drawer styling */
+.sc-shell[data-rail-expanded='true'] .sc-rail-item {
+  flex-direction: row;
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-pill {
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-item:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-item:hover .sc-rail-pill {
+  background: transparent;
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-item[aria-current='page'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-item[aria-current='page'] .sc-rail-pill {
+  background: transparent;
+}
+
+.sc-shell[data-rail-expanded='true'] .sc-rail-count {
+  display: inline-block;
+}
+
+.sc-rail-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Rounded 24px Workspace Main Content Pane (surface-container-lowest on surface-container-low) ── */
+.sc-canvas {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 16px 16px 0;
+  padding: 28px 32px 64px;
+  border-radius: var(--sc-pane-radius);
+  background: var(--md-sys-color-surface-container-lowest);
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   2. High-Contrast Optical Refraction Hero Stage ([data-glg-backdrop])
+   IMPORTANT: No z-index or stacking-context isolation on this stage wrapper so
+   WebGL2 canvas (z:1) renders cleanly between Layer 0 artwork & Layer 2 glass!
+   ========================================================================== */
+
+.sc-hero-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 36px;
+  min-height: 410px;
+  background: #081838;
+  color: #ffffff;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.95fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.sc-stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.sc-hero-watermark {
+  position: absolute;
+  inset: auto 24px -18px auto;
+  font-family: var(--glg-font-sans);
+  font-size: clamp(4.5rem, 10vw, 8.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+  color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.sc-hero-content {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sc-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 6px 14px;
+  border-radius: var(--glg-shape-full);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.sc-hero-title {
+  margin: 0;
+  color: #ffffff;
+  text-shadow: 0 2px 18px rgba(4, 15, 42, 0.35);
+}
+
+.sc-hero-desc {
+  margin: 0;
+  max-width: 56ch;
+  color: rgba(248, 250, 253, 0.92);
+  text-shadow: 0 1px 10px rgba(4, 15, 42, 0.3);
+}
+
+.sc-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.sc-hero-right {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sc-hero-card {
+  padding: 22px;
+}
+
+.sc-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.sc-metric-val {
+  font-family: var(--glg-font-mono);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sc-metric-lbl {
+  font-size: 0.7rem;
+  opacity: 0.82;
+}
+
+/* Adaptive Light/Dark Tone Contrast Strip directly inside the optical hero */
+.sc-tone-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.sc-tone-half {
+  position: relative;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sc-tone-half-light {
+  background: linear-gradient(135deg, #f8fafd 0%, #e0ecff 48%, #fef3c7 100%);
+  color: #1f1f1f;
+}
+
+.sc-tone-half-dark {
+  background: linear-gradient(135deg, #06132b 0%, #1a237e 52%, #3b0764 100%);
+  color: #f8fafd;
+}
+
+.sc-tone-caption {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+}
+
+/* Quick Install Verbatim Bar */
+.sc-install-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+}
+
+.sc-install-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--glg-font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--md-sys-color-on-surface);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* ==========================================================================
+   3. Live Optics, Dynamic Color, Tier & A11y Control Dock + Telemetry
+   ========================================================================== */
+
+.sc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sc-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sc-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-primary);
+  margin-bottom: 4px;
+}
+
+.sc-section-title {
+  margin: 0;
+}
+
+.sc-section-sub {
+  margin: 4px 0 0;
+  color: var(--md-sys-color-on-surface-variant);
+  max-width: 72ch;
+}
+
+.sc-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sc-dock-panel {
+  min-width: 0;
+  max-width: 100%;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 42%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sc-dock-optics {
+  grid-column: span 4;
+}
+
+.sc-dock-color {
+  grid-column: span 4;
+}
+
+.sc-dock-runtime {
+  grid-column: span 4;
+}
+
+.sc-dock-runtime .glg-tabs {
+  max-width: 100%;
+  width: fit-content;
+}
+
+.sc-dock-runtime .glg-tab {
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+
+.sc-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sc-panel-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.sc-slider-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+}
+
+/* Dynamic Color Seed Swatches */
+.sc-seed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-seed-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--glg-font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--sc-transition-effects),
+    background-color var(--sc-transition-effects),
+    transform var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast);
+}
+
+.sc-seed-btn:hover {
+  border-color: var(--md-sys-color-primary);
+}
+
+.sc-seed-btn[aria-pressed='true'] {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.sc-seed-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.sc-custom-seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--md-sys-color-surface-container);
+}
+
+.sc-color-input {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sc-contrast-readout {
+  font-family: var(--glg-font-mono);
+  font-size: 0.72rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sc-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-control-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sc-a11y-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.sc-a11y-note {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Telemetry Readout Strip inside Dock */
+.sc-telemetry-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+}
+
+.sc-tele-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sc-tele-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sc-tele-value {
+  font-family: var(--glg-font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.sc-tele-value[data-state='idle'] {
+  color: var(--md-sys-color-tertiary);
+}
+
+.sc-tele-value[data-state='active'] {
+  color: var(--md-sys-color-primary);
+}
+
+/* ==========================================================================
+   4. Interactive Cohesion Drag-to-Melt Sandbox (< 6px SDF smin necks)
+   ========================================================================== */
+
+.sc-sandbox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sc-sandbox-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--glg-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  font-family: var(--glg-font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.sc-sandbox-status[data-melted='true'] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.sc-sandbox-stage {
+  position: relative;
+  height: 320px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0a1b3d;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent);
+  touch-action: none;
+  user-select: none;
+}
+
+.sc-sandbox-hint {
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  padding: 6px 12px;
+  border-radius: var(--glg-shape-full);
+  background: rgba(8, 15, 34, 0.56);
+  color: #f8fafd;
+  font-size: 0.75rem;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.sc-droplet {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  min-width: 118px;
+  padding: 0 20px;
+  border-radius: var(--glg-shape-full);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  color: #ffffff;
+  font-family: var(--glg-font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.65),
+    0 6px 20px rgba(4, 15, 42, 0.25);
+}
+
+.sc-droplet:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.sc-droplet[data-dragging='true'] {
+  cursor: grabbing;
+}
+
+.sc-droplet[data-animating='true'] {
+  transition:
+    left var(--glg-dur-spatial-default) var(--glg-spring-spatial-default),
+    top var(--glg-dur-spatial-default) var(--glg-spring-spatial-default);
+}
+
+.sc-droplet-pill-round {
+  min-width: 68px;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+}
+
+/* ==========================================================================
+   5. 22-Verb Interactive Gallery Cards + Copyable Snippet Switchers
+   ========================================================================== */
+
+.sc-category-block {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sc-verb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sc-verb-card {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 22px;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 42%, transparent);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition:
+    border-color var(--sc-transition-effects),
+    box-shadow var(--sc-transition-effects);
+}
+
+.sc-verb-card.sc-span-2 {
+  grid-column: 1 / -1;
+}
+
+.sc-verb-card[data-highlighted='true'] {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent);
+}
+
+.sc-verb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sc-verb-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sc-verb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-verb-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--glg-shape-full);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sc-verb-components {
+  font-family: var(--glg-font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.sc-verb-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sc-verb-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sc-verb-demo > *,
+.sc-verb-demo .glg-tabs,
+.sc-dock-panel .glg-tabs {
+  max-width: 100%;
+}
+
+.sc-verb-demo .glg-tabs,
+.sc-dock-panel .glg-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sc-row-between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Vivid mini refraction stage inside verb cards that demonstrate Clear Optical Glass */
+.sc-mini-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 20px;
+  min-height: 112px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  background:
+    radial-gradient(62% 110% at 14% 20%, rgba(26, 115, 232, 0.92), transparent 65%),
+    radial-gradient(54% 95% at 86% 18%, rgba(217, 48, 37, 0.78), transparent 64%),
+    radial-gradient(52% 95% at 62% 94%, rgba(249, 171, 0, 0.84), transparent 65%),
+    radial-gradient(50% 90% at 22% 92%, rgba(24, 128, 56, 0.82), transparent 64%),
+    linear-gradient(125deg, #0b2454 0%, #2a1859 50%, #0d3b38 100%);
+}
+
+.sc-mini-stage-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.sc-mini-stage-label {
+  position: absolute;
+  right: 16px;
+  bottom: 8px;
+  font-family: var(--glg-font-sans);
+  font-size: 2.4rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  user-select: none;
+}
+
+.sc-hold-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.sc-swatch-ladder {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sc-swatch-step {
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  display: flex;
+  align-items: flex-end;
+  padding: 5px 7px;
+  font-family: var(--glg-font-mono);
+  font-size: 0.65rem;
+}
+
+.sc-tab-preview {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent);
+  font-size: 0.85rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.sc-checkbox-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-checkbox-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 26px;
+  border-left: 2px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  margin-left: 10px;
+}
+
+.sc-carousel-slide-art {
+  height: 110px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px 16px;
+  color: #ffffff;
+  font-weight: 500;
+  font-size: 0.82rem;
+}
+
+/* ── Copyable Snippet Drawer (HTML / React 19 / shadcn CLI) ── */
+.sc-code-toggle {
+  flex-shrink: 0;
+}
+
+.sc-snippet-panel {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent);
+  overflow: hidden;
+}
+
+.sc-snippet-panel[hidden] {
+  display: none;
+}
+
+.sc-snippet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--md-sys-color-surface-container);
+  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 48%, transparent);
+}
+
+.sc-snippet-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sc-snippet-tab {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--glg-shape-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--glg-font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-transition-effects),
+    color var(--sc-transition-effects);
+}
+
+.sc-snippet-tab[aria-selected='true'] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.sc-snippet-pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: var(--glg-font-mono);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface);
+  white-space: pre;
+}
+
+/* ==========================================================================
+   6. Responsive Breakpoints (Tablet & Mobile Floating Glass Bottom Dock)
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .sc-dock-optics {
+    grid-column: span 12;
+  }
+  .sc-dock-color,
+  .sc-dock-runtime {
+    grid-column: span 6;
+  }
+  .sc-hero-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-verb-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-hold-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .sc-shell,
+  .sc-shell[data-rail-expanded='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .sc-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 0 10px;
+    gap: 8px;
+    max-width: 100%;
+  }
+
+  .sc-brand-text,
+  .sc-rail-toggle-btn,
+  .sc-telemetry-pill {
+    display: none;
+  }
+
+  #quickSweepBtn {
+    width: var(--glg-row-md);
+    padding: 0;
+  }
+
+  #quickSweepBtn > span:last-child {
+    display: none;
+  }
+
+  .sc-topbar-search .glg-search-pill {
+    height: 44px;
+    padding: 0 10px 0 12px;
+    gap: 6px;
+  }
+
+  .sc-topbar-search .glg-search-input {
+    font-size: 0.875rem;
+  }
+
+  /* Mobile Floating Glass Bottom Dock (uses overlay tier so it stays frosted cleanly at z:40) */
+  .sc-rail {
+    position: fixed;
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    height: auto;
+    z-index: 40;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: var(--glg-shape-full);
+    background: var(--glg-glass-bar-bg);
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    border: 1px solid var(--glg-glass-border-strong);
+    box-shadow:
+      inset 0 1px 0 var(--glg-glass-rim-top),
+      var(--glg-shadow-3);
+    overflow: hidden;
+  }
+
+  :root[data-glg-reduced-transparency='true'] .sc-rail {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    border-color: var(--md-sys-color-outline-variant) !important;
+  }
+
+  .sc-rail-fab-slot,
+  .sc-rail-footer,
+  .sc-rail-section-label {
+    display: none;
+  }
+
+  .sc-rail-item,
+  .sc-shell[data-rail-expanded='true'] .sc-rail-item {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    flex-direction: column;
+    height: auto;
+    padding: 3px 2px;
+    gap: 2px;
+    font-size: 0.65rem;
+  }
+
+  .sc-rail-pill {
+    width: 40px;
+    height: 28px;
+  }
+
+  .sc-canvas {
+    margin: 0;
+    border-radius: 22px 22px 0 0;
+    padding: 18px 14px 104px;
+    gap: 24px;
+  }
+
+  .sc-dock-color,
+  .sc-dock-runtime {
+    grid-column: span 12;
+  }
+
+  .sc-dock-panel,
+  .sc-verb-card {
+    padding: 16px;
+  }
+
+  .sc-seed-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sc-hero-stage {
+    padding: 20px;
+    min-height: 0;
+  }
+
+  .sc-tone-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sc-droplet {
+    height: 46px;
+    min-width: 96px;
+    padding: 0 14px;
+    font-size: 0.84rem;
+  }
+
+  .sc-droplet-pill-round {
+    min-width: 54px;
+    width: 54px;
+    height: 54px;
+  }
+}

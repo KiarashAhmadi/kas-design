@@ -3,584 +3,976 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Google Liquid Glass — Interactive Design System Showcase</title>
+  <title>Google Liquid Glass — Optical WebGL2 &amp; 22-Verb Interactive Showcase</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231A73E8'/%3E%3Cstop offset='55%25' stop-color='%236555EB'/%3E%3Cstop offset='100%25' stop-color='%23188038'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='7' fill='rgba(255,255,255,0.28)' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E"
+  />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,GRAD,ROND@6..144,300..700,-50..100,0..100&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,-25..200&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,GRAD,ROND@6..144,300..700,-50..100,0..100&family=JetBrains+Mono:wght@400;500;600&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,-25..200&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="../resources/tokens.css" />
-
-  <style>
-    /* ── Adaptive Google Workspace Shell ── */
-    .shell {
-      display: grid;
-      min-height: 100dvh;
-      grid-template-columns: 84px minmax(0, 1fr);
-      grid-template-rows: 68px minmax(0, 1fr);
-      background: var(--md-sys-color-surface-container-low);
-    }
-
-    .topbar {
-      grid-column: 1 / -1;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 0 20px;
-      border-radius: 0;
-      border-top: 0;
-      border-inline: 0;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 184px;
-      font-weight: 500;
-      letter-spacing: -0.01em;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
-      background: var(--glg-ai-gradient);
-      color: #fff;
-      box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.4), 0 3px 10px rgba(26,115,232,0.28);
-    }
-
-    .topbar-search {
-      flex: 1;
-      max-width: 580px;
-      height: 46px;
-      margin-inline: auto;
-    }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* ── Navigation Rail (Desktop) ── */
-    .rail {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 12px 10px 20px;
-    }
-
-    .rail-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      width: 64px;
-      padding: 4px 0;
-      border: 0;
-      background: transparent;
-      color: var(--md-sys-color-on-surface-variant);
-      font-family: var(--glg-font-sans);
-      font-size: 0.75rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    .rail-pill {
-      display: grid;
-      place-items: center;
-      width: 56px;
-      height: 32px;
-      border-radius: var(--glg-shape-full);
-      transition:
-        background-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast),
-        transform var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast);
-    }
-
-    .rail-item:hover .rail-pill {
-      background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-    }
-
-    .rail-item[aria-current='page'] {
-      color: var(--md-sys-color-on-surface);
-    }
-
-    .rail-item[aria-current='page'] .rail-pill {
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-    }
-
-    /* ── Rounded Tonal Workspace Content Sheet ── */
-    .canvas {
-      min-height: 0;
-      margin: 0 16px 16px 0;
-      padding: 28px 32px 48px;
-      border-radius: 26px;
-      background: var(--md-sys-color-surface-container-lowest);
-      display: flex;
-      flex-direction: column;
-      gap: 28px;
-    }
-
-    /* ── Hero Stage (gives Clear Glass rich Google-toned color to bend) ── */
-    .hero-stage {
-      position: relative;
-      overflow: hidden;
-      border-radius: 28px;
-      padding: 36px;
-      color: #ffffff;
-      background: #0b2454;
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
-      gap: 28px;
-      align-items: center;
-    }
-
-    .hero-mesh {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background:
-        radial-gradient(60% 90% at 12% 18%, rgba(26, 115, 232, 0.92), transparent 68%),
-        radial-gradient(50% 80% at 88% 12%, rgba(101, 85, 235, 0.85), transparent 62%),
-        radial-gradient(45% 75% at 74% 92%, rgba(20, 184, 166, 0.72), transparent 65%),
-        radial-gradient(40% 60% at 24% 88%, rgba(56, 189, 248, 0.55), transparent 65%);
-    }
-
-    .hero-grid {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background-image:
-        linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px);
-      background-size: 36px 36px;
-      mask-image: radial-gradient(circle at 65% 50%, #000 18%, transparent 78%);
-    }
-
-    .hero-content {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .hero-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-      padding: 5px 12px;
-      border-radius: var(--glg-shape-full);
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      backdrop-filter: blur(10px);
-      font-size: 0.75rem;
-      font-weight: 500;
-    }
-
-    .hero-glass-btn {
-      color: #ffffff !important;
-      background: rgba(255, 255, 255, 0.18) !important;
-      border-color: rgba(255, 255, 255, 0.28) !important;
-      box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.55), 0 8px 24px rgba(0,0,0,0.18) !important;
-    }
-
-    .hero-widget {
-      position: relative;
-      z-index: 1;
-      padding: 22px;
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.26);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 16px 40px rgba(4, 15, 42, 0.28);
-    }
-
-    /* ── Section Layout & Tonal Cards (Plain surfaces, no glass soup) ── */
-    .section-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 16px;
-    }
-
-    .tonal-card {
-      padding: 22px;
-      border-radius: 22px;
-      background: var(--md-sys-color-surface-container-low);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* ── Material Outlined Input & Expressive Switch ── */
-    .glg-field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .glg-input {
-      height: 48px;
-      padding: 0 14px;
-      border-radius: 12px;
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface-container-lowest);
-      color: var(--md-sys-color-on-surface);
-      font-family: var(--glg-font-sans);
-      font-size: 0.9375rem;
-      outline: none;
-      transition:
-        border-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast),
-        box-shadow var(--glg-dur-effects-fast) var(--glg-spring-effects-fast);
-    }
-
-    .glg-input:focus {
-      border-color: var(--md-sys-color-primary);
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent);
-    }
-
-    .glg-switch {
-      position: relative;
-      width: 52px;
-      height: 32px;
-      border-radius: 9999px;
-      border: 2px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface-container-highest);
-      cursor: pointer;
-      padding: 0;
-      transition:
-        background-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast),
-        border-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast);
-    }
-
-    .glg-switch-thumb {
-      position: absolute;
-      top: 50%;
-      left: 6px;
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: var(--md-sys-color-outline);
-      transform: translateY(-50%);
-      transition:
-        transform var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast),
-        width var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast),
-        height var(--glg-dur-spatial-fast) var(--glg-spring-spatial-fast),
-        background-color var(--glg-dur-effects-fast) var(--glg-spring-effects-fast);
-    }
-
-    .glg-switch[aria-checked='true'] {
-      background: var(--md-sys-color-primary);
-      border-color: var(--md-sys-color-primary);
-    }
-
-    .glg-switch[aria-checked='true'] .glg-switch-thumb {
-      width: 24px;
-      height: 24px;
-      background: var(--md-sys-color-on-primary);
-      transform: translate(16px, -50%);
-    }
-
-    /* ── Swatches ── */
-    .swatch-row {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .swatch {
-      height: 46px;
-      border-radius: 12px;
-      border: 1px solid var(--glg-glass-border);
-      display: flex;
-      align-items: flex-end;
-      padding: 6px 8px;
-      font-size: 0.6875rem;
-      font-family: var(--glg-font-mono);
-    }
-
-    /* ── Frosted Dialog & Inverse Glass Snackbar ── */
-    dialog.glg-dialog {
-      margin: auto;
-      padding: 24px;
-      width: min(448px, calc(100vw - 32px));
-      color: var(--md-sys-color-on-surface);
-    }
-
-    dialog.glg-dialog::backdrop {
-      background: var(--md-sys-color-scrim);
-      backdrop-filter: blur(4px);
-    }
-
-    dialog.glg-dialog[open] {
-      animation: glg-dlg-in var(--glg-dur-spatial-default) var(--glg-spring-spatial-default) both;
-    }
-
-    @keyframes glg-dlg-in {
-      from { opacity: 0; transform: scale(0.94) translateY(8px); }
-      to   { opacity: 1; transform: scale(1) translateY(0); }
-    }
-
-    .snackbar {
-      position: fixed;
-      left: 100px;
-      bottom: 24px;
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 10px 12px 10px 18px;
-      border-radius: 14px;
-      background: color-mix(in srgb, var(--md-sys-color-inverse-surface) 92%, transparent);
-      color: var(--md-sys-color-inverse-on-surface);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      box-shadow: var(--glg-shadow-3);
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(16px);
-      transition:
-        transform var(--glg-dur-spatial-default) var(--glg-spring-spatial-default),
-        opacity var(--glg-dur-effects-default) var(--glg-spring-effects-default);
-    }
-
-    .snackbar[data-open='true'] {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateY(0);
-    }
-
-    @media (max-width: 900px) {
-      .hero-stage { grid-template-columns: 1fr; padding: 24px; }
-    }
-
-    @media (max-width: 768px) {
-      .shell { grid-template-columns: 1fr; }
-      .rail {
-        position: fixed;
-        left: 14px;
-        right: 14px;
-        bottom: 14px;
-        z-index: 40;
-        flex-direction: row;
-        justify-content: space-around;
-        padding: 8px 12px;
-        border-radius: 9999px;
-      }
-      .rail-fab-wrap { display: none; }
-      .canvas { margin: 0; border-radius: 22px 22px 0 0; padding: 20px 16px 96px; }
-      .snackbar { left: 16px; right: 16px; bottom: 88px; justify-content: space-between; }
-    }
-  </style>
+  <link rel="stylesheet" href="../resources/components/components.css" />
+  <link rel="stylesheet" href="./showcase.css" />
 </head>
 <body>
-  <div class="shell">
-    <!-- ── Sticky Floating Glass Top App Bar ── -->
-    <header class="topbar glg-glass-bar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <span class="material-symbols-rounded glg-icon-filled" style="font-size:20px">auto_awesome</span>
-        </span>
-        <span class="glg-title-medium">Google Liquid Glass</span>
+  <div id="appShell" class="sc-shell" data-rail-expanded="false">
+    <!-- ── 64px Google Workspace Top App Bar (M3 Tonal Surface — NO glass-on-glass) ── -->
+    <header id="topbar" class="sc-topbar" data-scrolled="false">
+      <div class="sc-brand-group">
+        <button
+          id="railToggleBtn"
+          type="button"
+          class="glg-btn glg-btn-text glg-btn-icon sc-rail-toggle-btn"
+          aria-label="Expand navigation drawer"
+          aria-expanded="false"
+          aria-controls="navRail"
+          data-glg-ripple
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">menu</span>
+        </button>
+
+        <a href="#overview" class="sc-brand">
+          <span class="sc-brand-mark" aria-hidden="true">
+            <span class="material-symbols-rounded glg-icon-filled" style="font-size: 20px;">auto_awesome</span>
+          </span>
+          <span class="sc-brand-text">
+            <span class="glg-title-medium" style="display: block; line-height: 1.15;">Google Liquid Glass</span>
+            <span class="sc-brand-sub">Material 3 Expressive &times; WebGL2 Optics</span>
+          </span>
+        </a>
       </div>
 
-      <search class="glg-search topbar-search" role="search">
-        <span class="material-symbols-rounded" style="color: var(--md-sys-color-on-surface-variant)" aria-hidden="true">search</span>
-        <input type="search" placeholder="Search components, tokens, and patterns" aria-label="Search showcase" />
-        <button class="glg-btn glg-btn-icon glg-btn-sm glg-btn-text" aria-label="Filter results" data-glg-ripple>
-          <span class="material-symbols-rounded" aria-hidden="true">tune</span>
-        </button>
-      </search>
+      <!-- Centered 56px GlassSearch pill with live jump-to-verb search + budding scope droplets -->
+      <div id="globalSearchHost" class="sc-topbar-search"></div>
 
-      <div class="topbar-actions">
-        <button id="themeToggle" class="glg-btn glg-btn-icon glg-btn-tonal" aria-label="Toggle dark theme" data-glg-ripple>
-          <span class="material-symbols-rounded" id="themeIcon" aria-hidden="true">dark_mode</span>
+      <div class="sc-topbar-actions">
+        <button
+          id="telemetryPillBtn"
+          type="button"
+          class="sc-telemetry-pill"
+          title="Jump to Live Optics & Engine Telemetry"
+          aria-label="Live optical engine telemetry"
+        >
+          <span id="telemetryPillDot" class="sc-telemetry-dot" data-active="false" aria-hidden="true"></span>
+          <span id="telemetryPillText">WEBGL2 &middot; RAF: IDLE (0% GPU)</span>
         </button>
-        <button id="openDialogBtn" class="glg-btn glg-btn-filled" data-glg-ripple>
-          <span class="material-symbols-rounded" aria-hidden="true">rocket_launch</span>
-          Try dialog
+
+        <button
+          id="themeToggleBtn"
+          type="button"
+          class="glg-btn glg-btn-tonal glg-btn-icon"
+          aria-label="Switch to dark theme"
+          data-glg-ripple
+        >
+          <span id="themeIcon" class="material-symbols-rounded" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button
+          id="quickSweepBtn"
+          type="button"
+          class="glg-btn glg-btn-filled"
+          data-glg-ripple
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">waves</span>
+          <span>Sweep</span>
         </button>
       </div>
     </header>
 
-    <!-- ── Navigation Rail (becomes Floating Glass Dock on mobile) ── -->
-    <nav class="rail" aria-label="Primary navigation">
-      <div class="rail-fab-wrap" style="margin-bottom: 10px;">
-        <button id="fabBtn" class="glg-fab" aria-label="Create new project" style="padding: 0; width: 56px;" data-glg-ripple>
-          <span class="material-symbols-rounded" style="font-size: 24px;" aria-hidden="true">add</span>
-        </button>
-      </div>
-      <button class="rail-item" aria-current="page" data-nav="home">
-        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">home</span></span>
-        <span>Home</span>
-      </button>
-      <button class="rail-item" data-nav="components">
-        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">widgets</span></span>
+    <!-- ── Navigation Rail (80px desktop / 256px expanded drawer / Floating Glass Bottom Dock on mobile) ── -->
+    <nav id="navRail" class="sc-rail" aria-label="Showcase sections">
+      <div id="railFabSlot" class="sc-rail-fab-slot"></div>
+
+      <span class="sc-rail-section-label">Lab</span>
+
+      <a class="sc-rail-item" href="#overview" aria-current="page" data-nav-target="overview">
+        <span class="sc-rail-pill"><span class="material-symbols-rounded" aria-hidden="true">lens_blur</span></span>
+        <span>Optics</span>
+      </a>
+      <a class="sc-rail-item" href="#controls-dock" data-nav-target="controls-dock">
+        <span class="sc-rail-pill"><span class="material-symbols-rounded" aria-hidden="true">tune</span></span>
         <span>Controls</span>
-      </button>
-      <button class="rail-item" data-nav="tokens">
-        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">palette</span></span>
-        <span>Tokens</span>
-      </button>
-      <button class="rail-item" data-nav="motion">
-        <span class="rail-pill"><span class="material-symbols-rounded" aria-hidden="true">animation</span></span>
-        <span>Motion</span>
-      </button>
+      </a>
+      <a class="sc-rail-item" href="#cohesion-lab" data-nav-target="cohesion-lab">
+        <span class="sc-rail-pill"><span class="material-symbols-rounded" aria-hidden="true">water_drop</span></span>
+        <span>Cohesion</span>
+      </a>
+
+      <span class="sc-rail-section-label">22-Verb Kit</span>
+
+      <a class="sc-rail-item" href="#cat-actions" data-nav-target="cat-actions">
+        <span class="sc-rail-pill"><span class="material-symbols-rounded" aria-hidden="true">touch_app</span></span>
+        <span>Actions</span>
+        <span class="sc-rail-count">8</span>
+      </a>
+      <a class="sc-rail-item" href="#cat-inputs" data-nav-target="cat-inputs">
+        <span class="sc-rail-pill"><span class="material-symbols-rounded" aria-hidden="true">toggle_on</span></span>
+        <span>Inputs</span>
+        <span class="sc-rail-count">6</span>
+      </a>
+      <a class="sc-rail-item" href="#cat-overlays" data-nav-target="cat-overlays">
+        <span class="sc-rail-pill"><span class="material-symbols-rounded" aria-hidden="true">layers</span></span>
+        <span>Overlays</span>
+        <span class="sc-rail-count">8</span>
+      </a>
+
+      <div class="sc-rail-footer">
+        <span class="glg-label-small glg-mono" style="color: var(--md-sys-color-on-surface-variant);">22 Verbs</span>
+      </div>
     </nav>
 
-    <!-- ── Main Workspace Content Sheet (Tonal Surface Container Lowest) ── -->
-    <main class="canvas">
-      <!-- Hero Stage: Clear Optical Glass & Frosted Glass Card over Vivid Google Mesh -->
-      <section class="hero-stage" aria-label="Design system overview">
-        <div class="hero-mesh" aria-hidden="true"></div>
-        <div class="hero-grid" aria-hidden="true"></div>
+    <!-- ── Main Workspace Content Sheet (24px rounded surface-container-lowest on surface-container-low) ── -->
+    <main id="mainCanvas" class="sc-canvas">
+      <!-- ══════════════════════════════════════════════════════════════════
+           HERO: High-Contrast Optical Refraction Stage ([data-glg-backdrop])
+           ══════════════════════════════════════════════════════════════════ -->
+      <section id="overview" class="sc-section" aria-label="Optical refraction overview">
+        <div id="heroStage" class="sc-hero-stage" data-glg-backdrop>
+          <canvas id="heroArtCanvas" class="sc-stage-canvas" aria-hidden="true"></canvas>
+          <div class="sc-hero-watermark" data-glg-backdrop-text aria-hidden="true">REFRACT 1.48</div>
 
-        <div class="hero-content">
-          <span class="hero-eyebrow">
-            <span class="material-symbols-rounded glg-icon-filled" style="font-size: 16px;" aria-hidden="true">lens_blur</span>
-            Material 3 Expressive × Optical Glass
-          </span>
-          <h1 class="glg-display-medium" style="margin: 0;">Calibrated glass, unmistakably Google</h1>
-          <p class="glg-body-large" style="margin: 0; max-width: 52ch; color: rgba(255,255,255,0.88);">
-            Tonal surfaces structure the workspace while optical glass elevates controls, travelling lenses, and floating overlays — powered by Google Sans Flex and dual-family M3 Expressive springs.
-          </p>
-          <div class="row" style="margin-top: 8px;">
-            <button id="deployBtn" class="glg-btn glg-btn-lg glg-btn-filled" style="--glg-tint: #ffffff; color: #041e49;" data-glg-ripple>
-              <span class="material-symbols-rounded" id="deployIcon" aria-hidden="true">arrow_forward</span>
-              <span id="deployLabel">Deploy preview</span>
-            </button>
-            <button id="snackbarBtn" class="glg-btn glg-btn-lg glg-btn-glass hero-glass-btn" data-glg-ripple data-glg-specular>
-              <span class="material-symbols-rounded" aria-hidden="true">notifications</span>
-              Trigger snackbar
-            </button>
-          </div>
-        </div>
+          <div class="sc-hero-content">
+            <span class="sc-hero-eyebrow glg-glass-clear" data-glg-surface="clear">
+              <span class="material-symbols-rounded glg-icon-filled" style="font-size: 16px;" aria-hidden="true">diamond</span>
+              Shared WebGL2 SDF Lens &middot; 0% Idle GPU &middot; Zero Build
+            </span>
 
-        <aside class="glg-glass-card hero-widget" data-glg-specular>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-            <span class="glg-label-medium" style="opacity: 0.85;">OPTICAL CALIBRATION</span>
-            <span class="material-symbols-rounded glg-icon-filled" style="font-size: 20px;" aria-hidden="true">verified</span>
-          </div>
-          <p class="glg-display-medium glg-mono" style="margin: 0; font-size: 2.25rem;">4.5:1+</p>
-          <p class="glg-body-small" style="margin: 6px 0 14px; opacity: 0.85;">
-            Zero chromatic noise on text · Spatial springs for geometry · Critically damped effects for color
-          </p>
-          <div class="row" style="justify-content: space-between; font-size: 0.75rem; opacity: 0.9;">
-            <span>Seed: <code class="glg-mono">#0B57D0</code></span>
-            <span>Font: Google Sans Flex</span>
-          </div>
-        </aside>
-      </section>
+            <h1 class="glg-display-medium sc-hero-title" data-glg-backdrop-text>
+              True optical Liquid Glass, unmistakably Google
+            </h1>
 
-      <!-- Section Header with Travelling Glass Lens Tabs -->
-      <section aria-label="Interactive controls">
-        <div class="section-head" style="margin-bottom: 18px;">
-          <div>
-            <h2 class="glg-headline-small" style="margin: 0;">Interactive controls</h2>
-            <p class="glg-body-medium" style="margin: 4px 0 0; color: var(--md-sys-color-on-surface-variant);">
-              Press any pill to feel shape morphing (<code>full → 12px</code>) and pointer-origin Refractive Glass Ripple.
+            <p class="glg-body-large sc-hero-desc">
+              One shared WebGL2 context bends live page visuals with Snell refraction, rim-only chromatic dispersion,
+              Fresnel catchlights, ambient neighbor mirroring, and smooth-min liquid necks &mdash; while Material 3
+              tonal surfaces anchor layout legibility at WCAG AA &ge; 4.5:1.
             </p>
-          </div>
 
-          <div class="glg-tabs" role="tablist" aria-label="View range" data-glg-tabs>
-            <button class="glg-tab" role="tab" aria-selected="true" data-range="day" data-glg-ripple>
-              <span class="material-symbols-rounded" aria-hidden="true">today</span>
-              Day
-            </button>
-            <button class="glg-tab" role="tab" aria-selected="false" data-range="week" data-glg-ripple>
-              <span class="material-symbols-rounded" aria-hidden="true">date_range</span>
-              Week
-            </button>
-            <button class="glg-tab" role="tab" aria-selected="false" data-range="month" data-glg-ripple>
-              <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
-              Month
-            </button>
-          </div>
-        </div>
-
-        <!-- Plain Tonal Cards (Demonstrating strict glass restraint on structured data) -->
-        <div class="card-grid">
-          <article class="tonal-card">
-            <h3 class="glg-title-medium" style="margin: 0;">Five emphasis tiers</h3>
-            <p class="glg-body-small" style="margin: -8px 0 0; color: var(--md-sys-color-on-surface-variant);">
-              Uniform 40px row height · sentence case · 8px spacing.
-            </p>
-            <div class="row">
-              <button class="glg-btn glg-btn-filled" data-glg-ripple>Save</button>
-              <button class="glg-btn glg-btn-tonal" data-glg-ripple>Share</button>
-              <button class="glg-btn glg-btn-outlined" data-glg-ripple>Compare</button>
-              <button class="glg-btn glg-btn-text" data-glg-ripple>Cancel</button>
+            <div class="sc-hero-actions">
+              <div id="heroActionPillHost"></div>
+              <button
+                id="heroRefractBtn"
+                type="button"
+                class="glg-btn glg-btn-lg glg-btn-clear"
+                data-glg-surface="clear"
+                data-glg-fluid
+              >
+                <span class="material-symbols-rounded" aria-hidden="true">water_drop</span>
+                <span>Feel fluid pull</span>
+              </button>
+              <a
+                href="#cohesion-lab"
+                class="glg-btn glg-btn-lg glg-btn-tinted"
+                data-glg-surface="tinted"
+                data-glg-fluid
+              >
+                <span class="material-symbols-rounded" aria-hidden="true">merge_type</span>
+                <span>Melt droplets</span>
+              </a>
             </div>
-            <div class="row">
-              <button class="glg-btn glg-btn-error" data-glg-ripple>Delete draft</button>
-              <button class="glg-btn glg-btn-filled" disabled>Disabled</button>
-            </div>
-          </article>
+          </div>
 
-          <article class="tonal-card">
-            <h3 class="glg-title-medium" style="margin: 0;">Connected button group &amp; switch</h3>
-            <p class="glg-body-small" style="margin: -8px 0 0; color: var(--md-sys-color-on-surface-variant);">
-              Outer capsule corners with inner 8px morphing segments.
-            </p>
-            <div class="row" style="justify-content: space-between;">
-              <div class="glg-btn-group" role="toolbar" aria-label="Alignment">
-                <button class="glg-btn glg-btn-icon" aria-pressed="true" aria-label="Align left" data-group-item data-glg-ripple>
-                  <span class="material-symbols-rounded" aria-hidden="true">format_align_left</span>
-                </button>
-                <button class="glg-btn glg-btn-icon" aria-pressed="false" aria-label="Align center" data-group-item data-glg-ripple>
-                  <span class="material-symbols-rounded" aria-hidden="true">format_align_center</span>
-                </button>
-                <button class="glg-btn glg-btn-icon" aria-pressed="false" aria-label="Align right" data-group-item data-glg-ripple>
-                  <span class="material-symbols-rounded" aria-hidden="true">format_align_right</span>
+          <div class="sc-hero-right">
+            <article id="heroGlassCard" class="glg-glass-card sc-hero-card" data-glg-surface="card">
+              <div class="sc-row-between">
+                <span class="glg-label-medium" style="letter-spacing: 0.04em; opacity: 0.9;">OPTICAL ENGINE</span>
+                <span class="material-symbols-rounded glg-icon-filled" style="font-size: 20px;" aria-hidden="true">verified</span>
+              </div>
+              <p class="glg-headline-small" style="margin: 0;">Clean center, refractive rim</p>
+              <p class="glg-body-small" style="margin: 0; opacity: 0.88;">
+                Dispersion vanishes cleanly across the readable text interior and intensifies along the curved Fresnel bevel.
+                Move your pointer across this card to track live specular light.
+              </p>
+              <div class="sc-hero-metrics">
+                <div>
+                  <div class="sc-metric-val">1</div>
+                  <div class="sc-metric-lbl">WebGL2 ctx</div>
+                </div>
+                <div>
+                  <div class="sc-metric-val">0%</div>
+                  <div class="sc-metric-lbl">Idle GPU</div>
+                </div>
+                <div>
+                  <div class="sc-metric-val">22</div>
+                  <div class="sc-metric-lbl">UI Verbs</div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Adaptive Light / Dark Tone + Ambient Neighbor Mirroring Demonstration -->
+            <div class="sc-tone-strip" data-glg-backdrop aria-label="Adaptive light and dark glass tone comparison">
+              <div class="sc-tone-half sc-tone-half-light">
+                <span class="sc-tone-caption" data-glg-backdrop-text>LIGHT BACKDROP</span>
+                <button
+                  type="button"
+                  class="glg-btn glg-btn-sm glg-btn-clear"
+                  data-glg-surface="clear"
+                  data-glg-fluid
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">wb_sunny</span>
+                  <span>Auto dark ink</span>
                 </button>
               </div>
-
-              <label style="display: inline-flex; align-items: center; gap: 10px; cursor: pointer;">
-                <span class="glg-label-large">Auto-sync</span>
-                <button id="demoSwitch" type="button" role="switch" aria-checked="true" class="glg-switch">
-                  <span class="glg-switch-thumb" aria-hidden="true"></span>
+              <div class="sc-tone-half sc-tone-half-dark">
+                <span class="sc-tone-caption" data-glg-backdrop-text>DARK BACKDROP</span>
+                <button
+                  type="button"
+                  class="glg-btn glg-btn-sm glg-btn-clear"
+                  data-glg-surface="clear"
+                  data-glg-fluid
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true">nights_stay</span>
+                  <span>Auto light ink</span>
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Install Verbatim Quick Strip -->
+        <div class="sc-install-bar" aria-label="Install verbatim command">
+          <div class="sc-install-code">
+            <span class="material-symbols-rounded" style="color: var(--md-sys-color-primary); font-size: 18px;" aria-hidden="true">terminal</span>
+            <code id="installAllCmd">npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/all.json</code>
+          </div>
+          <div class="sc-row">
+            <button id="copyInstallAllBtn" type="button" class="glg-btn glg-btn-sm glg-btn-tonal" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">content_copy</span>
+              <span>Copy CLI</span>
+            </button>
+            <button id="copyVanillaImportBtn" type="button" class="glg-btn glg-btn-sm glg-btn-outlined" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">code</span>
+              <span>Copy Vanilla ESM</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           CONTROL DOCK: Live Optics, Dynamic Color, Motion/Tier & Telemetry
+           ══════════════════════════════════════════════════════════════════ -->
+      <section id="controls-dock" class="sc-section" aria-label="Live optics, color, tier, and accessibility controls">
+        <div class="sc-section-head">
+          <div>
+            <div class="sc-section-eyebrow">
+              <span class="material-symbols-rounded" style="font-size: 16px;" aria-hidden="true">tune</span>
+              Real-Time Optical Calibration
+            </div>
+            <h2 class="glg-headline-small sc-section-title">Optics, Dynamic Color, Tiers &amp; Telemetry</h2>
+            <p class="glg-body-medium sc-section-sub">
+              Every control below drives the live WebGL2 shader, OKLCH Dynamic Color palette, spring physics preset,
+              and cross-browser fallback tier in real time without polling RAF loops.
+            </p>
+          </div>
+          <button id="resetOpticsBtn" type="button" class="glg-btn glg-btn-outlined glg-btn-sm" data-glg-ripple>
+            <span class="material-symbols-rounded" aria-hidden="true">restart_alt</span>
+            <span>Reset defaults</span>
+          </button>
+        </div>
+
+        <!-- Live Engine Telemetry Readout (updated via 500ms interval, 0% idle RAF!) -->
+        <div id="telemetryBar" class="sc-telemetry-bar" role="status" aria-live="off" aria-label="Optical engine telemetry">
+          <div class="sc-tele-cell">
+            <span class="sc-tele-label">Active Tier</span>
+            <span id="teleTier" class="sc-tele-value">webgl2</span>
+          </div>
+          <div class="sc-tele-cell">
+            <span class="sc-tele-label">WebGL Contexts</span>
+            <span id="teleContexts" class="sc-tele-value">1</span>
+          </div>
+          <div class="sc-tele-cell">
+            <span class="sc-tele-label">Surfaces (Visible)</span>
+            <span id="teleSurfaces" class="sc-tele-value">0 (0)</span>
+          </div>
+          <div class="sc-tele-cell">
+            <span class="sc-tele-label">SDF smin Pairs</span>
+            <span id="telePairs" class="sc-tele-value">0</span>
+          </div>
+          <div class="sc-tele-cell">
+            <span class="sc-tele-label">Frames Drawn</span>
+            <span id="teleFrames" class="sc-tele-value">0</span>
+          </div>
+          <div class="sc-tele-cell">
+            <span class="sc-tele-label">GPU / RAF Loop</span>
+            <span id="teleRaf" class="sc-tele-value" data-state="idle">RAF: IDLE (0% GPU)</span>
+          </div>
+        </div>
+
+        <div class="sc-dock-grid">
+          <!-- Panel A: Optical Shader Sliders -->
+          <div class="sc-dock-panel sc-dock-optics">
+            <div class="sc-panel-head">
+              <h3 class="sc-panel-title">
+                <span class="material-symbols-rounded" style="color: var(--md-sys-color-primary);" aria-hidden="true">blur_on</span>
+                Shader optics (<code class="glg-mono" style="font-size: 0.78rem;">setOpticalConfig</code>)
+              </h3>
+            </div>
+            <div id="opticsSlidersHost" class="sc-slider-stack"></div>
+          </div>
+
+          <!-- Panel B: Dynamic Color Seeds -->
+          <div class="sc-dock-panel sc-dock-color">
+            <div class="sc-panel-head">
+              <h3 class="sc-panel-title">
+                <span class="material-symbols-rounded" style="color: var(--md-sys-color-primary);" aria-hidden="true">palette</span>
+                Dynamic Color (<code class="glg-mono" style="font-size: 0.78rem;">applyDynamicSeed</code>)
+              </h3>
+            </div>
+            <div id="seedSwatchesHost" class="sc-seed-grid" role="group" aria-label="Google Dynamic Color seed presets"></div>
+            <div class="sc-custom-seed-row">
+              <label for="customSeedPicker" class="sc-row" style="gap: 8px; cursor: pointer;">
+                <input id="customSeedPicker" class="sc-color-input" type="color" value="#0b57d0" aria-label="Custom seed color" />
+                <span class="glg-label-medium">Custom seed <code id="activeSeedHex" class="glg-mono">#0b57d0</code></span>
               </label>
+              <span id="seedContrastBadge" class="sc-contrast-readout">AA 6.4:1</span>
+            </div>
+          </div>
+
+          <!-- Panel C: Motion Preset, Tier Override & A11y Simulation -->
+          <div class="sc-dock-panel sc-dock-runtime">
+            <div class="sc-panel-head">
+              <h3 class="sc-panel-title">
+                <span class="material-symbols-rounded" style="color: var(--md-sys-color-primary);" aria-hidden="true">accessibility_new</span>
+                Motion, Tier &amp; A11y
+              </h3>
+            </div>
+
+            <div class="sc-control-group">
+              <span class="sc-control-label">Motion preset (<code class="glg-mono">setMotionPreset</code>)</span>
+              <div id="motionPresetTabsHost"></div>
+            </div>
+
+            <div class="sc-control-group">
+              <span class="sc-control-label">Optical tier (<code class="glg-mono">setOpticalTier</code>)</span>
+              <div id="opticalTierTabsHost"></div>
+            </div>
+
+            <div class="sc-a11y-list">
+              <div id="simReducedMotionHost"></div>
+              <div id="simReducedTransparencyHost"></div>
+              <p id="systemPrefsNote" class="sc-a11y-note">
+                Sets explicit <code class="glg-mono">data-glg-reduced-*</code> simulation overrides; system
+                <code class="glg-mono">prefers-reduced-motion</code> and
+                <code class="glg-mono">prefers-reduced-transparency</code> are always honored automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           COHESION SANDBOX: Interactive Drag-to-Melt < 6px SDF smin Lab
+           ══════════════════════════════════════════════════════════════════ -->
+      <section id="cohesion-lab" class="sc-section" aria-label="Interactive cohesion drag-to-melt sandbox">
+        <div class="sc-section-head">
+          <div>
+            <div class="sc-section-eyebrow">
+              <span class="material-symbols-rounded" style="font-size: 16px;" aria-hidden="true">water_drop</span>
+              Real GLSL SDF Smooth-Min (smin)
+            </div>
+            <h2 class="glg-headline-small sc-section-title">Cohesion Drag-to-Melt Sandbox</h2>
+            <p class="glg-body-medium sc-section-sub">
+              Drag any droplet within <strong>&lt; 6px</strong> of another to form a real optical liquid bridge via
+              <code class="glg-mono">attachCohesionGroup</code> &amp; <code class="glg-mono">linkGlassPair</code>.
+              Pull them apart to watch elastic stretch and clean snap separation. Standalone controls use &ge; 8px gaps.
+            </p>
+          </div>
+        </div>
+
+        <div class="sc-sandbox-toolbar">
+          <div class="sc-row">
+            <button id="sandboxMeltBtn" type="button" class="glg-btn glg-btn-filled glg-btn-sm" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">join_inner</span>
+              <span>Bring together (&lt; 6px)</span>
+            </button>
+            <button id="sandboxSeparateBtn" type="button" class="glg-btn glg-btn-tonal glg-btn-sm" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">open_in_full</span>
+              <span>Separate (&ge; 16px)</span>
+            </button>
+            <button id="sandboxResetBtn" type="button" class="glg-btn glg-btn-outlined glg-btn-sm" data-glg-ripple>
+              <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+              <span>Reset layout</span>
+            </button>
+          </div>
+          <span id="sandboxStatus" class="sc-sandbox-status" data-melted="false">
+            <span class="material-symbols-rounded" style="font-size: 16px;" aria-hidden="true">grain</span>
+            <span id="sandboxStatusText">Min gap: 28px &middot; SEPARATE</span>
+          </span>
+        </div>
+
+        <div id="cohesionStage" class="sc-sandbox-stage" data-glg-backdrop aria-label="Draggable liquid glass droplets">
+          <canvas id="sandboxArtCanvas" class="sc-stage-canvas" aria-hidden="true"></canvas>
+
+          <button
+            id="dropA"
+            type="button"
+            class="sc-droplet"
+            data-glg-cohesion-item
+            data-droplet-id="prism"
+            aria-label="Draggable Prism glass droplet"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">lens_blur</span>
+            <span>Prism</span>
+          </button>
+
+          <button
+            id="dropB"
+            type="button"
+            class="sc-droplet"
+            data-glg-cohesion-item
+            data-droplet-id="lens"
+            aria-label="Draggable Lens glass droplet"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">flare</span>
+            <span>Lens</span>
+          </button>
+
+          <button
+            id="dropC"
+            type="button"
+            class="sc-droplet"
+            data-glg-cohesion-item
+            data-droplet-id="spark"
+            aria-label="Draggable Spark glass droplet"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span>
+            <span>Spark</span>
+          </button>
+
+          <button
+            id="dropD"
+            type="button"
+            class="sc-droplet sc-droplet-pill-round"
+            data-glg-cohesion-item
+            data-droplet-id="orb"
+            aria-label="Draggable Orb glass droplet"
+          >
+            <span class="material-symbols-rounded glg-icon-filled" aria-hidden="true">water_drop</span>
+          </button>
+
+          <div class="sc-sandbox-hint">
+            Drag droplets with mouse or touch &mdash; or use &ldquo;Bring together (&lt; 6px)&rdquo; for keyboard testing
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           CATEGORY 1: Actions & Navigation (8 Verbs)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section id="cat-actions" class="sc-category-block" aria-label="Actions and Navigation verbs">
+        <div class="sc-section-head">
+          <div>
+            <div class="sc-section-eyebrow">
+              <span class="material-symbols-rounded" style="font-size: 16px;" aria-hidden="true">touch_app</span>
+              Category 1 of 3 &middot; 8 Verbs
+            </div>
+            <h2 class="glg-headline-small sc-section-title">Actions &amp; Navigation</h2>
+            <p class="glg-body-medium sc-section-sub">
+              One verb per interaction: Press, Create, Commit, Share, Travel, Tag, Confirm, and Hold.
+              Toggle <strong>Code</strong> on any card for HTML, React 19, and shadcn CLI snippets.
+            </p>
+          </div>
+        </div>
+
+        <div class="sc-verb-grid">
+          <!-- 1. Press — GlassButton -->
+          <article id="verb-press" class="sc-verb-card" data-showcase-verb="Press">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Press</span>
+                  <span class="sc-verb-components">GlassButton</span>
+                </div>
+                <p class="sc-verb-desc">All 5 Material 3 emphasis tiers + clear optical glass over rich media, shape morphing, and fluid pull.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-mini-stage" data-glg-backdrop>
+                <div class="sc-mini-stage-grid" aria-hidden="true"></div>
+                <span class="sc-mini-stage-label" data-glg-backdrop-text aria-hidden="true">GLASS</span>
+                <div id="demoButtonOpticalHost" class="sc-row"></div>
+              </div>
+              <div id="demoButtonTonalHost" class="sc-row"></div>
+              <div id="demoButtonSizesHost" class="sc-row"></div>
             </div>
           </article>
 
-          <article class="tonal-card">
-            <h3 class="glg-title-medium" style="margin: 0;">Tonal surface ladder &amp; field</h3>
-            <div class="swatch-row" aria-label="Material 3 tonal surface container steps">
-              <div class="swatch glg-surface-lowest">Low0</div>
-              <div class="swatch glg-surface-low">Low</div>
-              <div class="swatch glg-surface">Base</div>
-              <div class="swatch glg-surface-high">High</div>
-              <div class="swatch glg-surface-highest">Max</div>
+          <!-- 2. Create — GlassFAB -->
+          <article id="verb-create" class="sc-verb-card" data-showcase-verb="Create">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Create</span>
+                  <span class="sc-verb-components">GlassFAB</span>
+                </div>
+                <p class="sc-verb-desc">56px squircle (16px radius) and Extended FAB pill with elevation bloom and smooth collapse morph.</p>
+              </div>
             </div>
-            <div class="glg-field">
-              <label for="projectName" class="glg-label-medium" style="color: var(--md-sys-color-on-surface-variant);">Workspace name</label>
-              <input id="projectName" class="glg-input" type="text" value="Q4 Product Design" />
+            <div class="sc-verb-demo">
+              <div class="sc-mini-stage" data-glg-backdrop>
+                <div class="sc-mini-stage-grid" aria-hidden="true"></div>
+                <div id="demoFabHost" class="sc-row" style="gap: 14px;"></div>
+              </div>
+              <div class="sc-row">
+                <button id="toggleFabCollapseBtn" type="button" class="glg-btn glg-btn-tonal glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">unfold_less</span>
+                  <span>Collapse extended FAB</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 3. Commit — GlassActionPill -->
+          <article id="verb-commit" class="sc-verb-card" data-showcase-verb="Commit">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Commit</span>
+                  <span class="sc-verb-components">GlassActionPill</span>
+                </div>
+                <p class="sc-verb-desc">Hero async commit (<code>Deploy &rarr; Deploying&hellip; &rarr; Deployed</code>) with live SDF droplet budding &amp; merge.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-mini-stage" data-glg-backdrop>
+                <div class="sc-mini-stage-grid" aria-hidden="true"></div>
+                <div id="demoActionPillHost" class="sc-row" style="gap: 16px;"></div>
+              </div>
+              <div class="sc-row">
+                <button id="triggerPillErrorBtn" type="button" class="glg-btn glg-btn-outlined glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+                  <span>Simulate failed deploy</span>
+                </button>
+                <button id="resetPillBtn" type="button" class="glg-btn glg-btn-text glg-btn-sm" data-glg-ripple>Reset</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 4. Share — GlassButtonGroup -->
+          <article id="verb-share" class="sc-verb-card" data-showcase-verb="Share">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Share</span>
+                  <span class="sc-verb-components">GlassButtonGroup</span>
+                </div>
+                <p class="sc-verb-desc">Connected segmented toolbar and split action pill with outer full radius and morphing inner seams.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoBtnGroupSegmentedHost" class="sc-row"></div>
+              <div class="sc-row-between">
+                <div id="demoBtnGroupSplitHost"></div>
+                <span id="btnGroupStatus" class="glg-body-small glg-mono" style="color: var(--md-sys-color-on-surface-variant);">Active: Align left</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 5. Travel — GlassTabs & GlassLens -->
+          <article id="verb-travel" class="sc-verb-card" data-showcase-verb="Travel">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Travel</span>
+                  <span class="sc-verb-components">GlassTabs &middot; GlassLens</span>
+                </div>
+                <p class="sc-verb-desc">Switch views in place with a spring-gliding clear refractive <code>GlassLens</code> and velocity stretch.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoTabsHost"></div>
+              <div id="demoTabsPreview" class="sc-tab-preview" role="tabpanel">
+                <strong>Day view:</strong> Showing live hourly refraction telemetry and active workspace sessions.
+              </div>
+            </div>
+          </article>
+
+          <!-- 6. Tag — GlassBadge -->
+          <article id="verb-tag" class="sc-verb-card" data-showcase-verb="Tag">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Tag</span>
+                  <span class="sc-verb-components">GlassBadge</span>
+                </div>
+                <p class="sc-verb-desc">Sentence-case status badges, selectable &amp; dismissible filter chips, clear media pills, and tabular counters.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoBadgesStatusHost" class="sc-row"></div>
+              <div id="demoBadgesFilterHost" class="sc-row"></div>
+              <div class="sc-mini-stage" style="min-height: 76px; padding: 14px 18px;" data-glg-backdrop>
+                <div class="sc-mini-stage-grid" aria-hidden="true"></div>
+                <div id="demoBadgesGlassHost" class="sc-row"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 7. Confirm — GlassSlideToConfirm -->
+          <article id="verb-confirm" class="sc-verb-card" data-showcase-verb="Confirm">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Confirm</span>
+                  <span class="sc-verb-components">GlassSlideToConfirm</span>
+                </div>
+                <p class="sc-verb-desc">High-stakes drag-to-confirm track with magnifying lens thumb, spring snap-back, and keyboard slider support.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoSlideConfirmHost"></div>
+              <div class="sc-row">
+                <button id="resetSlideConfirmBtn" type="button" class="glg-btn glg-btn-outlined glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">replay</span>
+                  <span>Reset confirmation track</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 8. Hold — GlassCard & TonalCard -->
+          <article id="verb-hold" class="sc-verb-card sc-span-2" data-showcase-verb="Hold">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Hold</span>
+                  <span class="sc-verb-components">GlassCard &middot; TonalCard</span>
+                </div>
+                <p class="sc-verb-desc">Material discipline side by side: <code>GlassCard</code> over vivid artwork vs. <code>TonalCard</code> for structured dashboards &amp; M3 surface steps.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-hold-split">
+                <div class="sc-mini-stage" style="min-height: 210px; align-items: stretch;" data-glg-backdrop>
+                  <div class="sc-mini-stage-grid" aria-hidden="true"></div>
+                  <div id="demoGlassCardHost" style="width: 100%; display: flex;"></div>
+                </div>
+                <div id="demoTonalCardHost" style="display: flex;"></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           CATEGORY 2: Inputs & Controls (6 Verbs)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section id="cat-inputs" class="sc-category-block" aria-label="Inputs and Controls verbs">
+        <div class="sc-section-head">
+          <div>
+            <div class="sc-section-eyebrow">
+              <span class="material-symbols-rounded" style="font-size: 16px;" aria-hidden="true">toggle_on</span>
+              Category 2 of 3 &middot; 6 Verbs
+            </div>
+            <h2 class="glg-headline-small sc-section-title">Inputs &amp; Controls</h2>
+            <p class="glg-body-medium sc-section-sub">
+              Tactile lens knobs, animated SVG checkmarks, magnifying slider thumbs, cohesive steppers, budding search droplets, and momentum date reels.
+            </p>
+          </div>
+        </div>
+
+        <div class="sc-verb-grid">
+          <!-- 9. Flip — GlassSwitch -->
+          <article id="verb-flip" class="sc-verb-card" data-showcase-verb="Flip">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Flip</span>
+                  <span class="sc-verb-components">GlassSwitch</span>
+                </div>
+                <p class="sc-verb-desc">Immediate binary toggle &mdash; click or drag the magnifying clear refractive glass lens knob.</p>
+              </div>
+            </div>
+            <div id="demoSwitchHost" class="sc-verb-demo" style="gap: 8px;"></div>
+          </article>
+
+          <!-- 10. Tick — GlassCheckbox -->
+          <article id="verb-tick" class="sc-verb-card" data-showcase-verb="Tick">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Tick</span>
+                  <span class="sc-verb-components">GlassCheckbox</span>
+                </div>
+                <p class="sc-verb-desc">Checked, unchecked, and tri-state indeterminate parent/child selection with animated SVG stroke and press bloom.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-checkbox-tree">
+                <div id="demoCheckboxParentHost"></div>
+                <div id="demoCheckboxChildrenHost" class="sc-checkbox-children"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 11. Slide — GlassSlider & GlassCounter -->
+          <article id="verb-slide" class="sc-verb-card" data-showcase-verb="Slide">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Slide</span>
+                  <span class="sc-verb-components">GlassSlider &middot; GlassCounter</span>
+                </div>
+                <p class="sc-verb-desc">Magnifying lens thumb slider with stepped ticks paired with a &lt; 6px cohesive stepper counter.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoSliderHost"></div>
+              <div id="demoCounterHost"></div>
+            </div>
+          </article>
+
+          <!-- 12. Type — GlassInput -->
+          <article id="verb-type" class="sc-verb-card" data-showcase-verb="Type">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Type</span>
+                  <span class="sc-verb-components">GlassInput</span>
+                </div>
+                <p class="sc-verb-desc">M3 outlined &amp; filled text wells with budding clear-droplet button and damped invalid shake feedback.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-form-grid">
+                <div id="demoInputOutlinedHost"></div>
+                <div id="demoInputFilledHost"></div>
+              </div>
+              <div class="sc-row">
+                <button id="triggerInputShakeBtn" type="button" class="glg-btn glg-btn-outlined glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">vibration</span>
+                  <span>Trigger invalid shake</span>
+                </button>
+                <button id="clearInputErrorBtn" type="button" class="glg-btn glg-btn-text glg-btn-sm" data-glg-ripple>Clear error</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 13. Search — GlassSearch -->
+          <article id="verb-search" class="sc-verb-card" data-showcase-verb="Search">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Search</span>
+                  <span class="sc-verb-components">GlassSearch</span>
+                </div>
+                <p class="sc-verb-desc">56px frosted glass search pill with organically budding scope droplets and highlighted quick results.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoSearchHost"></div>
+              <span id="demoSearchSelection" class="glg-body-small" style="color: var(--md-sys-color-on-surface-variant);">
+                Focus the pill above to watch scope chips bud out organically.
+              </span>
+            </div>
+          </article>
+
+          <!-- 14. Roll — GlassDateReel -->
+          <article id="verb-roll" class="sc-verb-card" data-showcase-verb="Roll">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Roll</span>
+                  <span class="sc-verb-components">GlassDateReel</span>
+                </div>
+                <p class="sc-verb-desc">Momentum scroll-wheel date drum with tabular-nums and a central magnifying clear glass focal lens bar.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoDateReelHost"></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           CATEGORY 3: Overlays & Transitions (8 Verbs)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section id="cat-overlays" class="sc-category-block" aria-label="Overlays and Transitions verbs">
+        <div class="sc-section-head">
+          <div>
+            <div class="sc-section-eyebrow">
+              <span class="material-symbols-rounded" style="font-size: 16px;" aria-hidden="true">layers</span>
+              Category 3 of 3 &middot; 8 Verbs
+            </div>
+            <h2 class="glg-headline-small sc-section-title">Overlays &amp; Transitions</h2>
+            <p class="glg-body-medium sc-section-sub">
+              Unified <code>GlassPopup</code> liquid neck stretching, cascading context menus, M3 trailing-right dialogs, parting accordions, stacking toasts, spring carousels, and 4-color Google sweeps.
+            </p>
+          </div>
+        </div>
+
+        <div class="sc-verb-grid">
+          <!-- 15. Choose — GlassSelect & GlassPopup -->
+          <article id="verb-choose" class="sc-verb-card" data-showcase-verb="Choose">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Choose</span>
+                  <span class="sc-verb-components">GlassSelect &middot; GlassPopup</span>
+                </div>
+                <p class="sc-verb-desc">Combobox listbox anchored via <code>GlassPopup</code> with live liquid neck stretch connecting trigger to menu.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoSelectHost"></div>
+              <span id="demoSelectReadout" class="glg-body-small glg-mono" style="color: var(--md-sys-color-on-surface-variant);">
+                Selected region: us-central1
+              </span>
+            </div>
+          </article>
+
+          <!-- 16. Command — GlassDropdownMenu & GlassMenu -->
+          <article id="verb-command" class="sc-verb-card" data-showcase-verb="Command">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Command</span>
+                  <span class="sc-verb-components">GlassDropdownMenu &middot; GlassMenu</span>
+                </div>
+                <p class="sc-verb-desc">Anchored command dropdown with keyboard shortcuts plus right-click / Shift+F10 context menu with cascading submenus.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-row">
+                <div id="demoDropdownHost"></div>
+                <div id="demoCascadeTriggerHost"></div>
+              </div>
+              <div id="demoContextMenuHost"></div>
+            </div>
+          </article>
+
+          <!-- 17. Unfold — GlassPopover -->
+          <article id="verb-unfold" class="sc-verb-card" data-showcase-verb="Unfold">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Unfold</span>
+                  <span class="sc-verb-components">GlassPopover &middot; GlassPopup</span>
+                </div>
+                <p class="sc-verb-desc">Rich contextual floating panel with header, interactive controls, liquid neck bridge, and Escape / outside dismiss.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoPopoverHost"></div>
+            </div>
+          </article>
+
+          <!-- 18. Rise — GlassDialog -->
+          <article id="verb-rise" class="sc-verb-card" data-showcase-verb="Rise">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Rise</span>
+                  <span class="sc-verb-components">GlassDialog</span>
+                </div>
+                <p class="sc-verb-desc">28px frosted modal with focus trap and strict M3 trailing-right sentence-case verbs (<code>Cancel</code> / <code>Delete draft</code>).</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-row">
+                <button id="openDestructiveDialogBtn" type="button" class="glg-btn glg-btn-error" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">delete_outline</span>
+                  <span>Delete draft&hellip;</span>
+                </button>
+                <button id="openStandardDialogBtn" type="button" class="glg-btn glg-btn-tonal" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+                  <span>Archive workspace&hellip;</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 19. Expand — GlassAccordion -->
+          <article id="verb-expand" class="sc-verb-card" data-showcase-verb="Expand">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Expand</span>
+                  <span class="sc-verb-components">GlassAccordion</span>
+                </div>
+                <p class="sc-verb-desc">M3 tonal cards that physically part apart, round to 20px, and elevate into frosted glass when opened.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoAccordionHost"></div>
+            </div>
+          </article>
+
+          <!-- 20. Arrive — GlassToaster -->
+          <article id="verb-arrive" class="sc-verb-card" data-showcase-verb="Arrive">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Arrive</span>
+                  <span class="sc-verb-components">GlassToaster</span>
+                </div>
+                <p class="sc-verb-desc">Stacking inverse frosted snackbar queue with hover fan-out, swipe-to-dismiss, <code>Undo</code> action, and subtle page-lean.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-row">
+                <button id="toastUndoBtn" type="button" class="glg-btn glg-btn-filled glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">undo</span>
+                  <span>Toast with Undo</span>
+                </button>
+                <button id="toastStackBtn" type="button" class="glg-btn glg-btn-tonal glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_3</span>
+                  <span>Stack 3 toasts</span>
+                </button>
+                <button id="toastErrorBtn" type="button" class="glg-btn glg-btn-outlined glg-btn-sm" data-glg-ripple>
+                  <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+                  <span>Persistent error</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 21. Browse — GlassCarousel -->
+          <article id="verb-browse" class="sc-verb-card sc-span-2" data-showcase-verb="Browse">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Browse</span>
+                  <span class="sc-verb-components">GlassCarousel</span>
+                </div>
+                <p class="sc-verb-desc">Spring-snapping horizontal card carousel with swipe momentum, clear glass prev/next buttons, and pill-lens dots.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div id="demoCarouselHost"></div>
+            </div>
+          </article>
+
+          <!-- 22. Sweep — sweepPage -->
+          <article id="verb-sweep" class="sc-verb-card sc-span-2" data-showcase-verb="Sweep">
+            <div class="sc-verb-head">
+              <div class="sc-verb-title-wrap">
+                <div class="sc-verb-meta">
+                  <span class="sc-verb-pill">Sweep</span>
+                  <span class="sc-verb-components">sweepPage</span>
+                </div>
+                <p class="sc-verb-desc">Four-color Google optical glass veil (<code>#1A73E8</code> Blue, <code>#D93025</code> Red, <code>#F9AB00</code> Yellow, <code>#188038</code> Green) with atomic <code>onMidpoint</code> swap.</p>
+              </div>
+            </div>
+            <div class="sc-verb-demo">
+              <div class="sc-row-between">
+                <div class="sc-row">
+                  <button id="sweepThemeBtn" type="button" class="glg-btn glg-btn-filled" data-glg-ripple>
+                    <span class="material-symbols-rounded" aria-hidden="true">contrast</span>
+                    <span>Sweep &amp; toggle theme</span>
+                  </button>
+                  <button id="sweepSeedBtn" type="button" class="glg-btn glg-btn-tonal" data-glg-ripple>
+                    <span class="material-symbols-rounded" aria-hidden="true">palette</span>
+                    <span>Sweep &amp; cycle Dynamic Color</span>
+                  </button>
+                </div>
+                <div id="sweepDirectionTabsHost"></div>
+              </div>
             </div>
           </article>
         </div>
@@ -588,131 +980,6 @@
     </main>
   </div>
 
-  <!-- ── Material Frosted Glass Dialog (Trailing-right sentence-case verbs) ── -->
-  <dialog id="demoDialog" class="glg-glass-overlay glg-dialog" aria-labelledby="dlgTitle" aria-describedby="dlgDesc">
-    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-      <span class="material-symbols-rounded" style="font-size: 24px; color: var(--md-sys-color-primary);" aria-hidden="true">inventory_2</span>
-      <h2 id="dlgTitle" class="glg-headline-small" style="margin: 0;">Archive workspace?</h2>
-    </div>
-    <p id="dlgDesc" class="glg-body-medium" style="margin: 0 0 24px; color: var(--md-sys-color-on-surface-variant);">
-      Collaborators can still view archived files in read-only mode. You can restore this workspace at any time.
-    </p>
-    <div style="display: flex; justify-content: flex-end; gap: 8px;">
-      <button id="dlgCancel" class="glg-btn glg-btn-text" data-glg-ripple>Cancel</button>
-      <button id="dlgConfirm" class="glg-btn glg-btn-filled" data-glg-ripple>Archive workspace</button>
-    </div>
-  </dialog>
-
-  <!-- ── Inverse Frosted Glass Snackbar ── -->
-  <div id="snackbar" class="snackbar" role="status" aria-live="polite" data-open="false">
-    <span id="snackbarText" class="glg-body-medium">Workspace archived</span>
-    <button id="snackbarUndo" class="glg-btn glg-btn-sm glg-btn-text" style="color: var(--md-sys-color-inverse-primary);" data-glg-ripple>Undo</button>
-  </div>
-
-  <script type="module">
-    import { initGoogleLiquidGlass } from '../resources/glass-motion.js';
-
-    initGoogleLiquidGlass();
-
-    // Theme toggle
-    const root = document.documentElement;
-    const themeIcon = document.getElementById('themeIcon');
-    const isDark = () =>
-      root.dataset.theme === 'dark' ||
-      (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-    const syncThemeIcon = () => {
-      themeIcon.textContent = isDark() ? 'light_mode' : 'dark_mode';
-    };
-    syncThemeIcon();
-
-    document.getElementById('themeToggle').addEventListener('click', () => {
-      root.dataset.theme = isDark() ? 'light' : 'dark';
-      syncThemeIcon();
-    });
-
-    // Travelling Tabs selection
-    document.querySelectorAll('[data-glg-tabs] [role="tab"]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const list = tab.closest('[data-glg-tabs]');
-        list.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-      });
-    });
-
-    // Navigation Rail active toggle
-    document.querySelectorAll('.rail-item').forEach((item) => {
-      item.addEventListener('click', () => {
-        document.querySelectorAll('.rail-item').forEach((i) => i.removeAttribute('aria-current'));
-        item.setAttribute('aria-current', 'page');
-      });
-    });
-
-    // Connected Button Group
-    document.querySelectorAll('[data-group-item]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const group = btn.closest('.glg-btn-group');
-        group.querySelectorAll('[data-group-item]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-      });
-    });
-
-    // Expressive Switch
-    const sw = document.getElementById('demoSwitch');
-    sw.addEventListener('click', () => {
-      sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true'));
-    });
-
-    // Async Action Pill Demo
-    const deployBtn = document.getElementById('deployBtn');
-    const deployIcon = document.getElementById('deployIcon');
-    const deployLabel = document.getElementById('deployLabel');
-    let deploying = false;
-    deployBtn.addEventListener('click', () => {
-      if (deploying) return;
-      deploying = true;
-      deployBtn.setAttribute('aria-busy', 'true');
-      deployBtn.setAttribute('aria-pressed', 'true');
-      deployIcon.textContent = 'progress_activity';
-      deployLabel.textContent = 'Deploying…';
-      setTimeout(() => {
-        deployBtn.removeAttribute('aria-busy');
-        deployIcon.textContent = 'check_circle';
-        deployIcon.classList.add('glg-icon-filled');
-        deployLabel.textContent = 'Deployed';
-        showSnackbar('Preview deployed to staging');
-        setTimeout(() => {
-          deploying = false;
-          deployBtn.removeAttribute('aria-pressed');
-          deployIcon.classList.remove('glg-icon-filled');
-          deployIcon.textContent = 'arrow_forward';
-          deployLabel.textContent = 'Deploy preview';
-        }, 2200);
-      }, 1100);
-    });
-
-    // Dialog & Snackbar
-    const dlg = document.getElementById('demoDialog');
-    const snack = document.getElementById('snackbar');
-    const snackText = document.getElementById('snackbarText');
-    let snackTimer;
-
-    function showSnackbar(message) {
-      snackText.textContent = message;
-      snack.dataset.open = 'true';
-      clearTimeout(snackTimer);
-      snackTimer = setTimeout(() => { snack.dataset.open = 'false'; }, 3800);
-    }
-
-    document.getElementById('openDialogBtn').addEventListener('click', () => dlg.showModal());
-    document.getElementById('dlgCancel').addEventListener('click', () => dlg.close());
-    document.getElementById('dlgConfirm').addEventListener('click', () => {
-      dlg.close();
-      showSnackbar('Workspace archived');
-    });
-    document.getElementById('snackbarBtn').addEventListener('click', () => showSnackbar('Draft saved automatically'));
-    document.getElementById('fabBtn').addEventListener('click', () => showSnackbar('New workspace created'));
-    document.getElementById('snackbarUndo').addEventListener('click', () => {
-      snack.dataset.open = 'false';
-    });
-  </script>
+  <script type="module" src="./showcase.js"></script>
 </body>
 </html>

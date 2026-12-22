@@ -48,12 +48,25 @@
   --md-sys-color-inverse-primary: #a8c7fa;
   --md-sys-color-scrim: rgba(11, 21, 38, 0.32);
 
-  /* Optional Google chromatic semantic accents & Gemini AI highlight */
+  /* Optional Google chromatic semantic accents, 4-color sweep & Gemini AI highlight */
   --glg-accent-blue: #1a73e8;
   --glg-accent-green: #188038;
   --glg-accent-yellow: #f9ab00;
   --glg-accent-red: #d93025;
+  --glg-sweep-blue: #1a73e8;
+  --glg-sweep-red: #d93025;
+  --glg-sweep-yellow: #f9ab00;
+  --glg-sweep-green: #188038;
+  --glg-sweep-gradient: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--glg-sweep-blue) 88%, transparent) 0%,
+    color-mix(in srgb, var(--glg-sweep-red) 84%, transparent) 34%,
+    color-mix(in srgb, var(--glg-sweep-yellow) 84%, transparent) 68%,
+    color-mix(in srgb, var(--glg-sweep-green) 88%, transparent) 100%
+  );
   --glg-ai-gradient: linear-gradient(135deg, #1a73e8 0%, #6555eb 52%, #a855f7 100%);
+  --glg-canvas-z: 1;
+  --glg-surface-z: 2;
 
   /* ── 2. Calibrated Optical Glass Tokens (Light) ── */
   --glg-glass-clear-bg: color-mix(in srgb, #ffffff 62%, transparent);
@@ -598,7 +611,6 @@ body {
 /* ── Travelling Glass Lens Tabs (Liquid Glass lens × M3E Spatial Spring) ── */
 .glg-tabs {
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -634,7 +646,7 @@ body {
 
 .glg-tab {
   position: relative;
-  z-index: 1;
+  z-index: var(--glg-surface-z, 2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -727,6 +739,119 @@ body {
 
 .glg-fab:hover { transform: translateY(-1px); }
 .glg-fab:active { transform: scale(0.96); border-radius: var(--glg-shape-lg-inc); }
+
+/* ── Shared Tier 1 WebGL2 Overlay Canvas & Optical Tier Hooks ── */
+canvas[data-glg-engine-canvas] {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: var(--glg-canvas-z, 1);
+  display: block;
+}
+
+/* Lift static glass surfaces cleanly above the shared WebGL2 canvas without altering fixed/absolute positioning */
+[data-glg-static-lift='true'] {
+  position: relative;
+  z-index: var(--glg-surface-z, 2);
+}
+
+/* Lift positioned glass surfaces whose computed z-index was auto or < 2 above the shared WebGL2 canvas */
+[data-glg-z-lift='true'] {
+  z-index: var(--glg-surface-z, 2);
+}
+
+/* When Tier 1 WebGL2 renders the refractive lens, strip redundant CSS backdrop-filter & opaque fill
+   to eliminate double-blur and preserve crisp subpixel DOM text directly above the refracted glass.
+   High-frost overlays ([data-glg-surface='overlay']) keep their CSS backdrop-filter above z:2 controls
+   while WebGL2 continues rendering smooth-min liquid necks across the gap. */
+:root[data-glg-tier='webgl2'] [data-glg-webgl-active='true']:not([data-glg-surface='overlay']) {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Ambient neighbor rim tinting for Tier 2 (SVG SDF) and Tier 3 (Calibrated CSS) fallbacks */
+:root:not([data-glg-tier='webgl2']) [data-glg-surface] {
+  border-color: color-mix(in srgb, var(--glg-ambient-border, var(--glg-glass-border)) 38%, var(--glg-glass-border));
+}
+
+/* Prevent glass-on-glass murky double-blur noise when glass elements are nested */
+.glg-glass-card .glg-glass-card:not([data-glg-allow-nested]),
+.glg-glass-overlay .glg-glass-card:not([data-glg-allow-nested]),
+.glg-glass-card .glg-glass-clear:not([data-glg-allow-nested]),
+.glg-glass-overlay .glg-glass-clear:not([data-glg-allow-nested]) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 72%, transparent);
+}
+
+/* Solid accessibility tier hook (prefers-reduced-transparency or explicit solid tier) */
+:root[data-glg-tier='solid'] canvas[data-glg-engine-canvas] {
+  display: none !important;
+}
+
+:root[data-glg-tier='solid'] .glg-glass-clear,
+:root[data-glg-tier='solid'] .glg-glass-card,
+:root[data-glg-tier='solid'] .glg-glass-overlay,
+:root[data-glg-tier='solid'] .glg-glass-bar,
+:root[data-glg-tier='solid'] .glg-btn-glass,
+:root[data-glg-tier='solid'] .glg-tabs-lens,
+:root[data-glg-tier='solid'] .glg-search,
+:root[data-glg-tier='solid'] .glg-fab,
+:root[data-glg-tier='solid'] [data-glg-surface] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline-variant) !important;
+}
+
+/* ── Adaptive Light / Dark Tone Hooks (WCAG AA >= 4.5:1 Over Any Backdrop) ── */
+[data-glg-tone='light']:not(.glg-btn-filled):not(.glg-btn-tinted):not(.glg-btn-tonal):not(.glg-btn-error):not(.glg-glass-tinted):not(.glg-action-pill):not(.glg-fab) {
+  color: #1f1f1f;
+  --glg-adaptive-ink: #1f1f1f;
+  --glg-adaptive-ink-muted: #444746;
+  --glg-adaptive-rim: rgba(255, 255, 255, 0.88);
+}
+
+[data-glg-tone='dark']:not(.glg-btn-filled):not(.glg-btn-tinted):not(.glg-btn-tonal):not(.glg-btn-error):not(.glg-glass-tinted):not(.glg-action-pill):not(.glg-fab) {
+  color: #f3f6fc;
+  --glg-adaptive-ink: #f3f6fc;
+  --glg-adaptive-ink-muted: #c4c7c5;
+  --glg-adaptive-rim: rgba(255, 255, 255, 0.32);
+}
+
+/* ── Motion Preset Hooks (Full Fluidity by Default; Opt-in Calibrated & Quick) ── */
+:root,
+:root[data-glg-preset='fluid'] {
+  --glg-dur-spatial-fast: 420ms;
+  --glg-dur-spatial-default: 490ms;
+  --glg-dur-spatial-slow: 640ms;
+  --glg-spring-spatial-fast: linear(0, 0.075, 0.258, 0.486, 0.712, 0.903, 1.044, 1.132, 1.169, 1.164, 1.132, 1.084, 1.033, 0.989, 0.958, 0.941, 0.938, 0.946, 0.961, 0.978, 0.993, 1.005, 1.012, 1.014, 1.011, 1.006, 1.001, 0.998, 1);
+  --glg-spring-spatial-default: linear(0, 0.056, 0.194, 0.376, 0.569, 0.748, 0.896, 1.006, 1.076, 1.109, 1.113, 1.097, 1.069, 1.038, 1.01, 0.988, 0.975, 0.97, 0.972, 0.979, 0.988, 0.996, 1.002, 1.006, 1.006, 1.005, 1.002, 1, 1);
+}
+
+:root[data-glg-preset='calibrated'] {
+  --glg-dur-spatial-fast: 379ms;
+  --glg-dur-spatial-default: 431ms;
+  --glg-dur-spatial-slow: 594ms;
+  --glg-spring-spatial-fast: linear(0, 0.0625, 0.2108, 0.3961, 0.5833, 0.7499, 0.8841, 0.9824, 1.0465, 1.0816, 1.0943, 1.0914, 1.0789, 1.0619, 1.0439, 1.0275, 1.0139, 1.0037, 0.9969, 0.9929, 0.9912, 0.9912, 0.9922, 0.9937, 0.9954, 0.997, 0.9984, 0.9994, 1);
+  --glg-spring-spatial-default: linear(0, 0.0383, 0.1303, 0.2489, 0.3756, 0.4983, 0.6098, 0.7065, 0.7872, 0.8522, 0.9029, 0.9412, 0.969, 0.9885, 1.0013, 1.0092, 1.0134, 1.015, 1.015, 1.0139, 1.0122, 1.0103, 1.0084, 1.0067, 1.0051, 1.0037, 1.0027, 1.0018, 1);
+}
+
+:root[data-glg-preset='quick'] {
+  --glg-dur-spatial-fast: 210ms;
+  --glg-dur-spatial-default: 260ms;
+  --glg-dur-spatial-slow: 340ms;
+  --glg-dur-effects-fast: 95ms;
+  --glg-dur-effects-default: 140ms;
+  --glg-dur-effects-slow: 200ms;
+  --glg-spring-spatial-fast: cubic-bezier(0.2, 0, 0, 1);
+  --glg-spring-spatial-default: cubic-bezier(0.2, 0, 0, 1);
+}
 
 /* ── Reduced Motion & Reduced Transparency Safeguards ── */
 @media (prefers-reduced-motion: reduce) {
