@@ -1,8 +1,11 @@
 # kas-design
 
-Google Liquid Glass is a set of web components and an Antigravity skill for building interfaces in Google’s Material 3 Expressive style. Buttons, tabs, and menus bend the background like glass and spring back when you release them.
+Google Liquid Glass is a design system for interfaces in Google's Material 3 Expressive style, where controls are real optical glass: they bend the live content behind them and spring back when you let go.
 
-Use it with plain HTML or any web framework. No build step required.
+This repository holds two things:
+
+- **A skill** that teaches an AI coding agent to design and build in this style. It is a written specification with no code, engine, or test suite, so it applies to any platform, language, or framework.
+- **An interactive demo,** a wallpaper studio with a playground of all 22 interaction patterns, so you can see and feel what the skill describes.
 
 ## Try the demo
 
@@ -12,9 +15,14 @@ cd kas-design
 python3 -m http.server 8000
 ```
 
-Open the [interactive demo](http://localhost:8000/skills/google-liquid-glass/examples/showcase.html) to try the controls, change colors, and copy examples.
+Open http://localhost:8000/demo/ in a current browser.
 
-## Use it in Antigravity
+- **Studio.** Drag to move the wallpaper, scroll or pinch to zoom, and watch every control bend what passes behind it. Change the design and palette, save favorites, and export the wallpaper as a PNG at desktop, phone, or tablet sizes.
+- **Playground.** Try all 22 patterns, each over your wallpaper.
+
+The demo needs WebGL2 for the glass. Without it, and when your system asks for reduced transparency, it shows solid tonal surfaces instead and says so.
+
+## Use the skill in Antigravity
 
 From the repository root, install the skill for all your projects:
 
@@ -23,36 +31,25 @@ mkdir -p ~/.gemini/config/skills
 ln -s "$PWD/skills/google-liquid-glass" ~/.gemini/config/skills/google-liquid-glass
 ```
 
-Then try this prompt:
+Then try a prompt such as:
 
 > /google-liquid-glass Build a music player with a floating play button and a volume slider.
 
-## Add a glass button to your site
+The agent chooses the stack that suits your project, writes its own implementation, designs and runs its own tests, and reports what it observed.
 
-Copy the [resources folder](skills/google-liquid-glass/resources/) into your site’s public directory and rename it `google-liquid-glass`. Then add this to your page:
+## What the skill contains
 
-```html
-<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />
+| File | What it covers |
+| --- | --- |
+| [SKILL.md](skills/google-liquid-glass/SKILL.md) | The order of work, the five design rules, the 22 patterns, and the finish line |
+| [real-glass.md](skills/google-liquid-glass/references/real-glass.md) | What qualifies as glass, what does not, backdrops, and honest fallbacks |
+| [composition.md](skills/google-liquid-glass/references/composition.md) | Where glass belongs, the adaptive shell, layering, and spacing |
+| [design-values.md](skills/google-liquid-glass/references/design-values.md) | Color, type, shape, materials, elevation, and spring values |
+| [interaction-patterns.md](skills/google-liquid-glass/references/interaction-patterns.md) | Each pattern's appearance, behavior, and accessibility |
+| [evidence.md](skills/google-liquid-glass/references/evidence.md) | What an agent must demonstrate before finishing |
 
-<button class="glg-btn glg-btn-glass" data-glg-component="button" data-variant="glass">
-  Play
-</button>
+## How the skill and the demo relate
 
-<script type="module">
-  import { mountGlass } from '/google-liquid-glass/components/index.js';
-  mountGlass();
-</script>
-```
+The skill never refers to the demo's source, and nothing built with the skill depends on it. The demo is one way to meet the specification in a browser; a native app or a different renderer meets it in its own way. If you are building with the skill, watch the demo for the look and the motion, and write your own implementation.
 
-Place the button over a photo or gradient to see the glass effect. Call `mountGlass()` only once. It also picks up components added later.
-
-[Component examples](skills/google-liquid-glass/references/components.md) · [Framework setup](skills/google-liquid-glass/references/stack-integration.md) · [React registry](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/all.json) · [Agent guide](llms.txt)
-
-## Contributing
-
-After editing the skill, rebuild the registry and run the checks:
-
-```bash
-node scripts/build-artifacts.mjs
-node scripts/verify-skill.mjs
-```
+The demo is plain HTML, CSS, and JavaScript modules with no dependencies and no build step. Its code lives in [demo](demo/), and is the only code in this repository.
