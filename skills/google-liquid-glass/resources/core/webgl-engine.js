@@ -17,9 +17,11 @@ import { prefersReducedMotion, prefersReducedTransparency, onPreferenceChange, u
 import { getBackdropSnapshotter } from './backdrop-snapshot.js';
 import {
   applySvgSdfFilter,
+  getCachedWebGL2Support,
   getOpticalTier,
   getRequestedOpticalTier,
   onOpticalTierChange,
+  setCachedWebGL2Support,
   setOpticalTier,
   supportsWebGL2,
 } from './svg-sdf-fallback.js';
@@ -487,6 +489,42 @@ function isModalCovered(el) {
   return Boolean(el.closest('[aria-modal="true"], .glg-dialog-scrim'));
 }
 
+function isDarkDocument() {
+  const attr = document.documentElement?.getAttribute('data-theme');
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches);
+}
+
+/**
+ * Merges overlapping axis-aligned bounding boxes into disjoint rects so scissored
+ * fullscreen-triangle draws never double-blend overlapping surface margins.
+ */
+function mergeScissorRects(rects) {
+  if (rects.length <= 1) return rects;
+  const merged = rects.map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 }));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < merged.length; i += 1) {
+      const a = merged[i];
+      for (let j = i + 1; j < merged.length; j += 1) {
+        const b = merged[j];
+        if (a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0) {
+          a.x0 = Math.min(a.x0, b.x0);
+          a.y0 = Math.min(a.y0, b.y0);
+          a.x1 = Math.max(a.x1, b.x1);
+          a.y1 = Math.max(a.y1, b.y1);
+          merged.splice(j, 1);
+          changed = true;
+          j -= 1;
+        }
+      }
+    }
+  }
+  return merged;
+}
+
 // ── Shared Singleton Engine ──────────────────────────────────────────────────
 
 class OpticalEngine {
@@ -514,6 +552,8 @@ class OpticalEngine {
     this.uploadedBackdropVersion = -1;
 
     this.pointer = { x: -9999, y: -9999, active: false };
+    this.lastScrollOrWheelTime = -1e9;
+    this.isDestroying = false;
     this.config = {
       refraction: 1.0,
       dispersion: 0.45,
@@ -523,24 +563,68 @@ class OpticalEngine {
       ior: 1.48,
       adaptiveTone: true,
       maxSurfaces: MAX_SURFACES,
+      powerPreference: 'low-power',
+      pointerWakePad: 48,
     };
 
     this.snapshotter = null;
+    this.snapshotterUnsub = null;
     this.cleanups = [];
     this.initialized = false;
+  }
+
+  hasAdaptiveBackdropSurface() {
+    if (!this.config.adaptiveTone) return false;
+    for (const rec of this.surfaces.values()) {
+      const isBackdropDriven =
+        rec.variant === 'clear' || rec.variant === 'card' || rec.variant === 'bar';
+      const adaptive =
+        rec.opts.adaptiveTone !== undefined ? rec.opts.adaptiveTone : isBackdropDriven;
+      if (adaptive) return true;
+    }
+    return false;
+  }
+
+  getRegisteredSurfaceRects() {
+    const rects = [];
+    for (const rec of this.surfaces.values()) {
+      if (!rec?.el || !rec.el.isConnected) continue;
+      if (rec.el.style.opacity === '0') continue;
+      const r = rec.el.getBoundingClientRect();
+      if (r.width >= 1 && r.height >= 1) {
+        rec.lastRect = r;
+        rects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+    }
+    return rects;
+  }
+
+  ensureSnapshotter() {
+    if (!isBrowser) return null;
+    if (this.snapshotter) return this.snapshotter;
+    const tier = getOpticalTier();
+    if (tier !== 'webgl2' && !this.hasAdaptiveBackdropSurface()) return null;
+    if (this.surfaces.size === 0) return null;
+    this.snapshotter = getBackdropSnapshotter();
+    this.snapshotter.setSurfaceRectsProvider?.(() => this.getRegisteredSurfaceRects());
+    this.snapshotterUnsub = this.snapshotter.subscribe(() => {
+      this.refreshAllSamples();
+      if (this.surfaces.size > 0) this.requestRender('backdrop');
+    });
+    return this.snapshotter;
+  }
+
+  detachSnapshotter() {
+    if (this.snapshotterUnsub) {
+      this.snapshotterUnsub();
+      this.snapshotterUnsub = null;
+    }
+    this.snapshotter = null;
   }
 
   ensureInitialized() {
     if (this.initialized || !isBrowser) return;
     this.initialized = true;
-
-    this.snapshotter = getBackdropSnapshotter();
-    this.cleanups.push(
-      this.snapshotter.subscribe(() => {
-        this.refreshAllSamples();
-        this.requestRender('backdrop');
-      })
-    );
 
     this.cleanups.push(
       onOpticalTierChange(() => {
@@ -556,16 +640,27 @@ class OpticalEngine {
     );
 
     const onPointerMove = (e) => {
-      if (this.surfaces.size === 0) return;
+      if (this.surfaces.size === 0 || document.hidden) return;
+      if (getOpticalTier() !== 'webgl2') return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - this.lastScrollOrWheelTime < 120) return;
+      if (
+        e.movementX === 0 &&
+        e.movementY === 0 &&
+        this.pointer.x === e.clientX &&
+        this.pointer.y === e.clientY
+      ) {
+        return;
+      }
       this.pointer.x = e.clientX;
       this.pointer.y = e.clientY;
       this.pointer.active = true;
 
+      const pad = Math.max(0, Number(this.config.pointerWakePad) || 0);
       let nearAny = false;
       for (const rec of this.surfaces.values()) {
         const r = rec.lastRect;
-        if (!r) continue;
-        const pad = 120;
+        if (!r || r.width < 1 || r.height < 1) continue;
         const inside =
           e.clientX >= r.left - pad &&
           e.clientX <= r.right + pad &&
@@ -601,25 +696,43 @@ class OpticalEngine {
       if (changed) this.requestRender('pointerleave');
     };
 
+    const onWheel = () => {
+      this.lastScrollOrWheelTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    };
+
     const onScroll = () => {
-      if (this.surfaces.size > 0) this.requestRender('scroll');
+      this.lastScrollOrWheelTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (this.surfaces.size > 0 && getOpticalTier() === 'webgl2') this.requestRender('scroll');
     };
 
     const onResize = () => {
       this.resizeCanvas();
-      if (this.surfaces.size > 0) this.requestRender('resize');
+      this.invalidateStyleCaches();
+      if (this.surfaces.size > 0 && getOpticalTier() === 'webgl2') this.requestRender('resize');
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        this.stopRaf();
+      } else if (this.dirty && this.surfaces.size > 0 && getOpticalTier() === 'webgl2') {
+        this.requestRender('visible');
+      }
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     this.cleanups.push(() => {
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', onPointerLeave);
+      window.removeEventListener('wheel', onWheel);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     });
 
     this.syncTierState();
@@ -627,18 +740,26 @@ class OpticalEngine {
 
   ensureWebGLContext() {
     if (!isBrowser || this.webglReady || this.contextLost) return this.webglReady;
-    if (!supportsWebGL2()) return false;
+    const cachedSupport = getCachedWebGL2Support();
+    if (cachedSupport === false) return false;
 
+    let createdCanvas = false;
     if (!this.canvas) {
       let existing = document.querySelector('canvas[data-glg-engine-canvas]');
       if (!existing) {
         existing = document.createElement('canvas');
         existing.setAttribute('data-glg-engine-canvas', 'true');
         existing.setAttribute('aria-hidden', 'true');
-        (document.body || document.documentElement).appendChild(existing);
+        createdCanvas = true;
       }
       this.canvas = existing;
     }
+
+    const pref = this.config.powerPreference;
+    const powerPreference =
+      pref === 'high-performance' || pref === 'default' || pref === 'low-power'
+        ? pref
+        : 'low-power';
 
     const gl = this.canvas.getContext('webgl2', {
       alpha: true,
@@ -647,10 +768,17 @@ class OpticalEngine {
       depth: false,
       stencil: false,
       preserveDrawingBuffer: false,
-      powerPreference: 'high-performance',
+      powerPreference,
     });
 
-    if (!gl) return false;
+    setCachedWebGL2Support(Boolean(gl));
+    if (!gl) {
+      if (createdCanvas) this.canvas = null;
+      return false;
+    }
+    if (createdCanvas && !this.canvas.isConnected) {
+      (document.body || document.documentElement).appendChild(this.canvas);
+    }
     this.gl = gl;
     this.contextCount = 1;
 
@@ -721,7 +849,9 @@ class OpticalEngine {
         new Uint8Array([248, 250, 253, 255])
       );
 
-      this.canvas.addEventListener('webglcontextlost', (e) => {
+      const ownedCanvas = this.canvas;
+      ownedCanvas.addEventListener('webglcontextlost', (e) => {
+        if (this.isDestroying || this.canvas !== ownedCanvas) return;
         e.preventDefault();
         this.contextLost = true;
         this.webglReady = false;
@@ -729,7 +859,8 @@ class OpticalEngine {
         this.syncSurfaceDomModes();
       });
 
-      this.canvas.addEventListener('webglcontextrestored', () => {
+      ownedCanvas.addEventListener('webglcontextrestored', () => {
+        if (this.isDestroying || this.canvas !== ownedCanvas) return;
         this.contextLost = false;
         this.uploadedBackdropVersion = -1;
         this.ensureWebGLContext();
@@ -767,17 +898,24 @@ class OpticalEngine {
         return;
       }
       if (this.canvas) this.canvas.style.display = 'block';
+      if (this.surfaces.size > 0) this.ensureSnapshotter();
+      this.invalidateStyleCaches();
       this.syncSurfaceDomModes();
-      this.requestRender('tier-webgl2');
+      if (this.surfaces.size > 0) this.requestRender('tier-webgl2');
     } else {
       this.stopRaf();
+      if (!this.hasAdaptiveBackdropSurface()) {
+        this.detachSnapshotter();
+      }
       if (this.canvas) {
         this.canvas.style.display = 'none';
         if (this.gl && !this.contextLost) {
+          this.gl.disable(this.gl.SCISSOR_TEST);
           this.gl.clearColor(0, 0, 0, 0);
           this.gl.clear(this.gl.COLOR_BUFFER_BIT);
         }
       }
+      this.invalidateStyleCaches();
       this.syncSurfaceDomModes();
     }
   }
@@ -837,16 +975,49 @@ class OpticalEngine {
     }
   }
 
+  invalidateStyleCaches() {
+    for (const rec of this.surfaces.values()) {
+      rec.cachedStyle = null;
+    }
+  }
+
+  readSurfaceStyle(rec) {
+    const isDark = rec.tone === 'dark';
+    const docTheme = document.documentElement?.getAttribute('data-theme') || '';
+    if (
+      rec.cachedStyle &&
+      rec.cachedStyle.isDark === isDark &&
+      rec.cachedStyle.docTheme === docTheme
+    ) {
+      return rec.cachedStyle;
+    }
+    const cs = window.getComputedStyle(rec.el);
+    const hidden =
+      cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.02;
+    const cssRadius = parseFloat(cs.borderTopLeftRadius);
+    const preset = VARIANT_PRESETS[rec.variant] || VARIANT_PRESETS.clear;
+    let tint = isDark ? preset.darkTint : preset.lightTint;
+    if (rec.opts.tint) {
+      const parsed = Array.isArray(rec.opts.tint) ? rec.opts.tint : parseRgbCss(rec.opts.tint);
+      if (parsed) tint = parsed;
+    } else if (rec.variant === 'tinted') {
+      const resolved = resolveTintedFill(rec.el, cs);
+      if (resolved) tint = resolved;
+    }
+    const style = {
+      isDark,
+      docTheme,
+      hidden,
+      cssRadius: Number.isFinite(cssRadius) ? cssRadius : NaN,
+      tint,
+    };
+    rec.cachedStyle = style;
+    return style;
+  }
+
   sampleSurface(rec) {
-    if (!isBrowser || !rec?.el || !this.snapshotter) return;
-    const sample = this.snapshotter.sampleElementBackdrop(rec.el);
-    rec.ambientRgb = [
-      sample.ambientRgb[0] / 255,
-      sample.ambientRgb[1] / 255,
-      sample.ambientRgb[2] / 255,
-    ];
-    rec.el.style.setProperty('--glg-ambient-rgb', sample.ambientRgb.join(', '));
-    rec.el.style.setProperty('--glg-ambient-border', sample.borderHex);
+    if (!isBrowser || !rec?.el) return;
+    rec.cachedStyle = null;
 
     // Adaptive backdrop-luminance tone applies only to translucent backdrop-driven surfaces
     // (clear, card, bar). Semantic tinted/filled/action-pill/FAB buttons, overlays, and lenses
@@ -859,18 +1030,44 @@ class OpticalEngine {
         : isBackdropDriven
           ? this.config.adaptiveTone
           : false;
+
+    const isDark = isDarkDocument();
+    const tier = getOpticalTier();
+    // Skip synchronous getImageData sampling for tinted surfaces without adaptive tone
+    // or whenever the snapshotter is dormant (non-WebGL2, non-adaptive).
+    const needsAmbientSample =
+      adaptive || (tier === 'webgl2' && rec.variant !== 'tinted' && this.config.ambientMirror > 0);
+    const snapshotter = needsAmbientSample ? this.ensureSnapshotter() : null;
+
+    if (snapshotter) {
+      const sample = snapshotter.sampleElementBackdrop(rec.el);
+      rec.ambientRgb = [
+        sample.ambientRgb[0] / 255,
+        sample.ambientRgb[1] / 255,
+        sample.ambientRgb[2] / 255,
+      ];
+      rec.el.style.setProperty('--glg-ambient-rgb', sample.ambientRgb.join(', '));
+      rec.el.style.setProperty('--glg-ambient-border', sample.borderHex);
+
+      if (rec.lockedTone) {
+        rec.tone = rec.lockedTone;
+        rec.el.setAttribute('data-glg-tone', rec.lockedTone);
+      } else if (adaptive) {
+        rec.tone = sample.tone;
+        rec.el.setAttribute('data-glg-tone', sample.tone);
+      } else {
+        rec.el.removeAttribute('data-glg-tone');
+        rec.tone = isDark ? 'dark' : 'light';
+      }
+      return;
+    }
+
+    rec.ambientRgb = isDark ? [0.1, 0.13, 0.18] : [0.95, 0.97, 1.0];
     if (rec.lockedTone) {
       rec.tone = rec.lockedTone;
       rec.el.setAttribute('data-glg-tone', rec.lockedTone);
-    } else if (adaptive) {
-      rec.tone = sample.tone;
-      rec.el.setAttribute('data-glg-tone', sample.tone);
     } else {
       rec.el.removeAttribute('data-glg-tone');
-      const isDark =
-        document.documentElement?.getAttribute('data-theme') === 'dark' ||
-        (document.documentElement?.getAttribute('data-theme') !== 'light' &&
-          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches));
       rec.tone = isDark ? 'dark' : 'light';
     }
   }
@@ -929,6 +1126,7 @@ class OpticalEngine {
       pulseX: 0,
       pulseY: 0,
       lastRect: null,
+      cachedStyle: null,
       svgCleanup: null,
       directPairCleanup: null,
       ro: null,
@@ -943,10 +1141,18 @@ class OpticalEngine {
         el.setAttribute('data-glg-surface', variant);
       }
       this.applySurfaceDomMode(rec);
+      if (getOpticalTier() === 'webgl2') {
+        const hadCapture = Boolean(this.snapshotter && this.snapshotter.version > 0);
+        this.ensureSnapshotter();
+        if (hadCapture) this.snapshotter.invalidate(false);
+      }
       this.sampleSurface(rec);
 
       if (typeof ResizeObserver !== 'undefined') {
-        rec.ro = new ResizeObserver(() => this.requestRender('surface-resize'));
+        rec.ro = new ResizeObserver(() => {
+          rec.cachedStyle = null;
+          if (getOpticalTier() === 'webgl2') this.requestRender('surface-resize');
+        });
         rec.ro.observe(el);
       }
     }
@@ -954,6 +1160,7 @@ class OpticalEngine {
     const handle = {
       id,
       update: (nextOpts) => {
+        rec.cachedStyle = null;
         if (nextOpts && Object.keys(nextOpts).length > 0) {
           Object.assign(rec.opts, nextOpts);
           if (nextOpts.variant) {
@@ -1096,7 +1303,9 @@ class OpticalEngine {
     if ('adaptiveTone' in partial) {
       this.refreshAllSamples();
     }
-    this.requestRender('config');
+    if (this.surfaces.size > 0) {
+      this.requestRender('config');
+    }
     return this.getConfig();
   }
 
@@ -1130,8 +1339,12 @@ class OpticalEngine {
   }
 
   requestRender() {
-    if (!isBrowser || this.contextLost) return;
+    if (!isBrowser || this.contextLost || this.isDestroying) return;
     if (getOpticalTier() !== 'webgl2' || prefersReducedTransparency()) return;
+    if (document.hidden) {
+      this.dirty = true;
+      return;
+    }
     if (!this.webglReady && !this.ensureWebGLContext()) return;
 
     this.dirty = true;
@@ -1141,15 +1354,17 @@ class OpticalEngine {
   }
 
   uploadBackdropIfNeeded() {
-    if (!this.gl || !this.snapshotter || !this.backdropTex) return;
-    const source = this.snapshotter.getTextureSource();
-    if (!source || this.snapshotter.version === this.uploadedBackdropVersion) return;
+    if (!this.gl || !this.backdropTex) return;
+    const snapshotter = this.ensureSnapshotter();
+    if (!snapshotter) return;
+    const source = snapshotter.getTextureSource();
+    if (!source || snapshotter.version === this.uploadedBackdropVersion) return;
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.backdropTex);
     try {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-      this.uploadedBackdropVersion = this.snapshotter.version;
+      this.uploadedBackdropVersion = snapshotter.version;
     } catch {
       // Ignore cross-origin tainted texture upload gracefully
     }
@@ -1159,6 +1374,11 @@ class OpticalEngine {
     // Strictly clear rafId first — guarantees 0% idle RAF when settled!
     this.rafId = null;
     if (!this.webglReady || this.contextLost || !this.gl || getOpticalTier() !== 'webgl2') {
+      this.lastTickTime = 0;
+      return;
+    }
+    if (document.hidden) {
+      this.dirty = true;
       this.lastTickTime = 0;
       return;
     }
@@ -1188,16 +1408,15 @@ class OpticalEngine {
       if (visible.length >= maxCount) break;
       if (!rec.el || !rec.el.isConnected) continue;
       if (rec.el.getAttribute('data-glg-webgl-active') !== 'true') continue;
-
-      const cs = window.getComputedStyle(rec.el);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.02) {
+      if (rec.el.style.opacity === '0' || rec.el.style.display === 'none') {
+        rec.lastRect = null;
         continue;
       }
 
       const rect = rec.el.getBoundingClientRect();
       rec.lastRect = rect;
 
-      // Offscreen viewport culling so scrolling stays 60fps
+      // Offscreen viewport & hidden-ancestor culling (display:none returns 0x0)
       if (
         rect.width < 1 ||
         rect.height < 1 ||
@@ -1208,6 +1427,9 @@ class OpticalEngine {
       ) {
         continue;
       }
+
+      const style = this.readSurfaceStyle(rec);
+      if (style.hidden) continue;
 
       // Frame-rate-independent smooth damped interpolation for stretch & pointer specular mix
       const dsx = rec.stretchTargetX - rec.stretchX;
@@ -1243,11 +1465,12 @@ class OpticalEngine {
 
       const slot = visible.length;
       idToSlot.set(rec.id, slot);
-      visible.push({ rec, rect, cs, pulseProgress });
+      visible.push({ rec, rect, style, pulseProgress });
     }
 
     this.lastVisibleCount = visible.length;
 
+    gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1259,7 +1482,7 @@ class OpticalEngine {
       return;
     }
 
-    // Pack visible surfaces into std140 UBO buffer
+    // Pack visible surfaces into std140 UBO buffer & collect padded scissor rects
     const buf = this.uboData;
     const offRect = 0;
     const offParams = MAX_SURFACES * 4;
@@ -1268,9 +1491,10 @@ class OpticalEngine {
     const offInteract = MAX_SURFACES * 16;
     const offPulse = MAX_SURFACES * 20;
     const offPairs = MAX_SURFACES * 24;
+    const scissorRects = [];
 
     for (let i = 0; i < visible.length; i += 1) {
-      const { rec, rect, cs, pulseProgress } = visible[i];
+      const { rec, rect, style, pulseProgress } = visible[i];
       const preset = VARIANT_PRESETS[rec.variant] || VARIANT_PRESETS.clear;
       const isDark = rec.tone === 'dark';
       const base = i * 4;
@@ -1279,11 +1503,10 @@ class OpticalEngine {
       const halfH = rect.height * 0.5;
       const cx = rect.left + halfW;
       const cy = rect.top + halfH;
-      const cssRadius = parseFloat(cs.borderTopLeftRadius);
       const radius = Number.isFinite(rec.opts.borderRadius)
         ? rec.opts.borderRadius
-        : Number.isFinite(cssRadius)
-          ? cssRadius
+        : Number.isFinite(style.cssRadius)
+          ? style.cssRadius
           : Math.min(halfW, halfH);
 
       buf[offRect + base] = cx;
@@ -1296,15 +1519,7 @@ class OpticalEngine {
       buf[offParams + base + 2] = rec.opts.dispersion ?? preset.dispersion;
       buf[offParams + base + 3] = rec.opts.blur ?? preset.blur;
 
-      let tint = isDark ? preset.darkTint : preset.lightTint;
-      if (rec.opts.tint) {
-        const parsed = Array.isArray(rec.opts.tint) ? rec.opts.tint : parseRgbCss(rec.opts.tint);
-        if (parsed) tint = parsed;
-      } else if (rec.variant === 'tinted') {
-        const resolved = resolveTintedFill(rec.el, cs);
-        if (resolved) tint = resolved;
-      }
-
+      const tint = style.tint;
       buf[offTint + base] = tint[0];
       buf[offTint + base + 1] = tint[1];
       buf[offTint + base + 2] = tint[2];
@@ -1320,10 +1535,15 @@ class OpticalEngine {
       buf[offInteract + base + 2] = pulseProgress;
       buf[offInteract + base + 3] = rec.pointerMix;
 
+      const elevation = rec.opts.elevation ?? preset.elevation;
       buf[offPulse + base] = rec.pulseX;
       buf[offPulse + base + 1] = rec.pulseY;
-      buf[offPulse + base + 2] = rec.opts.elevation ?? preset.elevation;
+      buf[offPulse + base + 2] = elevation;
       buf[offPulse + base + 3] = rec.variant === 'tinted' ? 1.0 : 0.0;
+
+      const padX = halfW * (1 + Math.max(0, rec.stretchX)) + 28;
+      const padY = halfH * (1 + Math.max(0, rec.stretchY)) + 28;
+      scissorRects.push({ x0: cx - padX, y0: cy - padY, x1: cx + padX, y1: cy + padY });
     }
 
     // Pack active visible pairs for SDF smooth-min (smin) liquid bridging
@@ -1352,6 +1572,14 @@ class OpticalEngine {
       buf[pbase + 2] = pair.k;
       buf[pbase + 3] = bridgeAlpha;
       pairCount += 1;
+
+      const pairPad = pair.k * bridgeAlpha + 28;
+      scissorRects.push({
+        x0: Math.min(rA.left, rB.left) - pairPad,
+        y0: Math.min(rA.top, rB.top) - pairPad,
+        x1: Math.max(rA.right, rB.right) + pairPad,
+        y1: Math.max(rA.bottom, rB.bottom) + pairPad,
+      });
     }
 
     gl.useProgram(this.program);
@@ -1393,7 +1621,37 @@ class OpticalEngine {
     gl.uniform1i(this.uniforms.uSurfaceCount, visible.length);
     gl.uniform1i(this.uniforms.uPairCount, pairCount);
 
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Restrict fragment shading to disjoint padded bounding boxes around visible surfaces.
+    const merged = mergeScissorRects(scissorRects);
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const scaleX = cw / vw;
+    const scaleY = ch / vh;
+    let coveredArea = 0;
+    for (let i = 0; i < merged.length; i += 1) {
+      const r = merged[i];
+      const w = Math.max(0, Math.min(vw, r.x1) - Math.max(0, r.x0));
+      const h = Math.max(0, Math.min(vh, r.y1) - Math.max(0, r.y0));
+      coveredArea += w * h;
+    }
+
+    if (coveredArea > vw * vh * 0.7 || merged.length === 0) {
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else {
+      gl.enable(gl.SCISSOR_TEST);
+      for (let i = 0; i < merged.length; i += 1) {
+        const r = merged[i];
+        const sx = Math.max(0, Math.floor(r.x0 * scaleX));
+        const ex = Math.min(cw, Math.ceil(r.x1 * scaleX));
+        const sy = Math.max(0, Math.floor(ch - r.y1 * scaleY));
+        const ey = Math.min(ch, Math.ceil(ch - r.y0 * scaleY));
+        if (ex > sx && ey > sy) {
+          gl.scissor(sx, sy, ex - sx, ey - sy);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+      }
+      gl.disable(gl.SCISSOR_TEST);
+    }
 
     this.dirty = false;
     this.framesRendered += 1;
@@ -1407,11 +1665,21 @@ class OpticalEngine {
   }
 
   destroy() {
+    this.isDestroying = true;
     this.stopRaf();
     for (const rec of Array.from(this.surfaces.values())) {
       rec.handle?.destroy();
     }
+    this.stopRaf();
     this.pairs.clear();
+    if (this.snapshotterUnsub) {
+      this.snapshotterUnsub();
+      this.snapshotterUnsub = null;
+    }
+    if (this.snapshotter) {
+      this.snapshotter.destroy();
+      this.snapshotter = null;
+    }
     this.cleanups.forEach((fn) => fn());
     this.cleanups = [];
     if (this.gl && !this.contextLost) {
@@ -1420,12 +1688,24 @@ class OpticalEngine {
       if (this.program) this.gl.deleteProgram(this.program);
       this.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
-    this.canvas?.remove();
+    if (this.canvas) {
+      this.canvas.width = 0;
+      this.canvas.height = 0;
+      this.canvas.remove();
+    }
     this.canvas = null;
     this.gl = null;
+    this.program = null;
+    this.ubo = null;
+    this.backdropTex = null;
     this.contextCount = 0;
+    this.contextLost = false;
     this.webglReady = false;
+    this.uploadedBackdropVersion = -1;
+    this.dirty = false;
+    this.lastVisibleCount = 0;
     this.initialized = false;
+    this.isDestroying = false;
   }
 }
 

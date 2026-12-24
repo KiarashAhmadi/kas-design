@@ -310,7 +310,7 @@ function createSpringDriver(initial = 0, presetName = 'spatial') {
         }
       },
       step(dt) {
-        const clampedDt = Math.min(Math.max(dt, 0.001), 0.032);
+        const clampedDt = Math.min(Math.max(dt, 0.001), 0.25);
         if (typeof coreSpring.step === 'function') coreSpring.step(clampedDt);
         else coreSpring.tick(clampedDt);
         return this.value;
@@ -668,16 +668,18 @@ export class GlassButton {
   }
 
   setLabel(text) {
+    const nextText = String(text);
     const labelEl = this.el.querySelector('.glg-btn-label');
     if (labelEl) {
-      labelEl.textContent = String(text);
+      if (labelEl.textContent === nextText) return this;
+      labelEl.textContent = nextText;
     } else {
       const icon = this.el.querySelector('.material-symbols-rounded');
       this.el.textContent = '';
       if (icon) this.el.appendChild(icon);
       const span = document.createElement('span');
       span.className = 'glg-btn-label';
-      span.textContent = String(text);
+      span.textContent = nextText;
       this.el.appendChild(span);
     }
     this._surface.update();
@@ -1618,6 +1620,7 @@ export class GlassLens {
     this._rafId = 0;
     this._lastTime = 0;
     this._initialized = false;
+    this._baseWidth = 0;
 
     registerInstance(el, GlassLens, this);
 
@@ -1683,11 +1686,15 @@ export class GlassLens {
       this._xSpring.snap(x);
       this._wSpring.snap(width);
       this._initialized = true;
-      this._applyFrame(x, width, 1, 1);
+      this._applyFrame(x, width, 1, 1, true);
       return this;
     }
 
     this._initialized = true;
+    if (this._baseWidth <= 0) {
+      this._baseWidth = Math.max(1, this._wSpring.value || width);
+      this.el.style.setProperty('--glg-lens-w', `${this._baseWidth.toFixed(2)}px`);
+    }
     this._xSpring.setTarget(x);
     this._wSpring.setTarget(width);
     this._startLoop();
@@ -1697,12 +1704,21 @@ export class GlassLens {
   _startLoop() {
     if (this._rafId || !hasRaf() || this._destroyed) return;
     this._lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this.el.style.willChange = 'transform';
+    if (this.el.dataset) this.el.dataset.glgAnimating = 'true';
 
     const tick = (now) => {
       this._rafId = 0;
       if (this._destroyed) return;
+      if (hasDom() && document.hidden) {
+        this._lastTime = now;
+        this._rafId = requestAnimationFrame(tick);
+        return;
+      }
 
-      const dt = Math.min(Math.max((now - this._lastTime) / 1000, 0.004), 0.032);
+      // Allow up to 0.25s dt (coreSpring sub-steps in <= 8ms increments) so glides
+      // finish in true wall-clock time even on slow/software-rendered frames.
+      const dt = Math.min(Math.max((now - this._lastTime) / 1000, 0.004), 0.25);
       this._lastTime = now;
 
       const x = this._xSpring.step(dt);
@@ -1713,10 +1729,13 @@ export class GlassLens {
       const sy = 1 / Math.sqrt(sx);
 
       const settled = this._xSpring.isSettled() && this._wSpring.isSettled();
-      this._applyFrame(x, w, settled ? 1 : sx, settled ? 1 : sy);
+      this._applyFrame(x, w, settled ? 1 : sx, settled ? 1 : sy, settled);
 
       if (!settled) {
         this._rafId = requestAnimationFrame(tick);
+      } else {
+        this.el.style.willChange = '';
+        if (this.el.dataset) delete this.el.dataset.glgAnimating;
       }
     };
 
@@ -1728,16 +1747,31 @@ export class GlassLens {
       cancelAnimationFrame(this._rafId);
     }
     this._rafId = 0;
+    this.el.style.willChange = '';
+    if (this.el.dataset) delete this.el.dataset.glgAnimating;
   }
 
-  _applyFrame(x, width, sx, sy) {
-    this.el.style.setProperty('--glg-lens-x', `${x.toFixed(2)}px`);
-    this.el.style.setProperty('--glg-lens-w', `${width.toFixed(2)}px`);
-    this.el.style.setProperty('--glg-lens-sx', sx.toFixed(4));
-    this.el.style.setProperty('--glg-lens-sy', sy.toFixed(4));
-    // WebGL2 setStretch expects delta stretch around 0 (0 = rest)
+  _applyFrame(x, width, sx, sy, commitWidth = true) {
+    const safeW = Math.max(0, width);
+    if (commitWidth || this._baseWidth <= 0) {
+      if (Math.abs(this._baseWidth - safeW) > 0.01) {
+        this._baseWidth = safeW;
+        this.el.style.setProperty('--glg-lens-w', `${safeW.toFixed(2)}px`);
+      }
+      this.el.style.setProperty('--glg-lens-x', `${x.toFixed(2)}px`);
+      this.el.style.setProperty('--glg-lens-sx', sx.toFixed(4));
+      this.el.style.setProperty('--glg-lens-sy', sy.toFixed(4));
+    } else {
+      // Composite-only flight: emulate width change via scaleX around center-origin
+      // so zero layout/ResizeObserver work fires mid-glide; snap exact width on settle.
+      const widthRatio = safeW / Math.max(1, this._baseWidth);
+      const tx = x + (safeW - this._baseWidth) * 0.5;
+      this.el.style.setProperty('--glg-lens-x', `${tx.toFixed(2)}px`);
+      this.el.style.setProperty('--glg-lens-sx', (widthRatio * sx).toFixed(4));
+      this.el.style.setProperty('--glg-lens-sy', sy.toFixed(4));
+    }
+    // WebGL2 setStretch expects delta stretch around 0 (0 = rest) and calls requestRender().
     this._surface.setStretch(sx - 1, sy - 1);
-    this._surface.update();
   }
 
   hide() {

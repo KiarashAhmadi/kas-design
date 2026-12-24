@@ -22,6 +22,18 @@ let requestedTier = 'auto';
 let activeTier = null;
 const tierListeners = new Set();
 
+export function setCachedWebGL2Support(supported) {
+  cachedWebGL2Support = Boolean(supported);
+}
+
+/**
+ * Returns the cached WebGL2 support result without triggering a probe context (`null` if unknown).
+ * @returns {boolean | null}
+ */
+export function getCachedWebGL2Support() {
+  return cachedWebGL2Support;
+}
+
 /**
  * Detects whether the current browser supports WebGL2 without leaking a persistent context.
  * @returns {boolean}
@@ -38,7 +50,7 @@ export function supportsWebGL2() {
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: 'default',
+      powerPreference: 'low-power',
     });
     cachedWebGL2Support = Boolean(gl);
     if (gl) {
@@ -186,9 +198,13 @@ function sdRoundedBox2D(px, py, bx, by, r) {
   return outside + inside - r;
 }
 
+const BAKED_SDF_CACHE = new Map();
+const MAX_BAKED_SDF_CACHE = 32;
+
 /**
  * Bakes an exact width × height × border-radius RGBA SDF bevel displacement PNG.
  * Interior pixels stay strictly neutral `#808080` so UI text remains razor-sharp.
+ * Results are memoized by quantized dimensions to avoid repeated `toDataURL` encodes.
  *
  * @param {number} width
  * @param {number} height
@@ -199,13 +215,23 @@ function sdRoundedBox2D(px, py, bx, by, r) {
 export function bakeSdfDisplacementPng(width, height, radius, opts = {}) {
   if (!isBrowser) return null;
 
-  const w = Math.max(8, Math.min(256, Math.round(width)));
-  const h = Math.max(8, Math.min(256, Math.round(height)));
+  const quantize = (v) => Math.max(8, Math.min(256, Math.round(v / 2) * 2));
+  const w = quantize(width);
+  const h = quantize(height);
   const scaleFactor = Math.min(w / Math.max(1, width), h / Math.max(1, height));
-  const r = Math.max(0, Math.min(Math.min(w, h) * 0.5, radius * scaleFactor));
+  const r = Math.max(0, Math.min(Math.min(w, h) * 0.5, Math.round(radius * scaleFactor)));
   const mode = opts.mode || 'convex';
-  const bevel = Math.max(4, Math.min(Math.min(w, h) * 0.45, (opts.bevelWidth ?? 16) * scaleFactor));
+  const bevel = Math.max(4, Math.min(Math.min(w, h) * 0.45, Math.round((opts.bevelWidth ?? 16) * scaleFactor)));
   const displacementScale = opts.scale ?? (mode === 'radial' ? 12 : mode === 'lip' ? 18 : 16);
+
+  const cacheKey = `${w}x${h}r${r}:${mode}:${bevel}:${displacementScale}`;
+  const cached = BAKED_SDF_CACHE.get(cacheKey);
+  if (cached) {
+    // Refresh LRU order
+    BAKED_SDF_CACHE.delete(cacheKey);
+    BAKED_SDF_CACHE.set(cacheKey, cached);
+    return cached;
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -263,12 +289,20 @@ export function bakeSdfDisplacementPng(width, height, radius, opts = {}) {
   }
 
   ctx.putImageData(image, 0, 0);
-  return {
+  const result = {
     dataUrl: canvas.toDataURL('image/png'),
     width: w,
     height: h,
     scale: displacementScale,
   };
+  canvas.width = 0;
+  canvas.height = 0;
+  if (BAKED_SDF_CACHE.size >= MAX_BAKED_SDF_CACHE) {
+    const oldest = BAKED_SDF_CACHE.keys().next().value;
+    if (oldest !== undefined) BAKED_SDF_CACHE.delete(oldest);
+  }
+  BAKED_SDF_CACHE.set(cacheKey, result);
+  return result;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -380,6 +414,7 @@ export function applySvgSdfFilter(el, opts = {}) {
   let timer = null;
 
   const bakeAndApply = () => {
+    if (el.dataset?.glgAnimating === 'true') return;
     const rect = el.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return;
     const cs = window.getComputedStyle(el);
@@ -418,8 +453,9 @@ export function applySvgSdfFilter(el, opts = {}) {
   let ro = null;
   if (typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => {
+      if (el.dataset?.glgAnimating === 'true') return;
       if (timer) window.clearTimeout(timer);
-      timer = window.setTimeout(bakeAndApply, 60);
+      timer = window.setTimeout(bakeAndApply, 120);
     });
     ro.observe(el);
   }

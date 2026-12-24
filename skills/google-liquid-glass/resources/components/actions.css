@@ -69,7 +69,6 @@
   user-select: none;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  will-change: transform, border-radius;
   transition:
     border-radius var(--glg-dur-spatial-fast, 379ms) var(--glg-spring-spatial-fast),
     scale var(--glg-dur-spatial-fast, 379ms) var(--glg-spring-spatial-fast),
@@ -918,7 +917,6 @@
   pointer-events: none;
   z-index: 0;
   transform-origin: center center;
-  will-change: transform, width;
   transform: translate3d(var(--glg-lens-x, 4px), 0, 0) scaleX(var(--glg-lens-sx, 1)) scaleY(var(--glg-lens-sy, 1));
   width: var(--glg-lens-w, 0px);
   transition: opacity var(--glg-dur-effects-fast, 138ms) var(--glg-spring-effects-fast);

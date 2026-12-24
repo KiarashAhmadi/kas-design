@@ -78,7 +78,7 @@ export {
 import { applyDynamicSeed } from './dynamic-color.js';
 import { invalidateBackdrop } from './backdrop-snapshot.js';
 import { setOpticalTier } from './svg-sdf-fallback.js';
-import { registerGlassSurface, setOpticalConfig } from './webgl-engine.js';
+import { getOpticalEngine, registerGlassSurface, setOpticalConfig } from './webgl-engine.js';
 import {
   attachCohesionGroup,
   attachFluidPhysics,
@@ -112,6 +112,9 @@ const AUTO_SURFACE_SELECTOR = [
  *   preset?: 'fluid' | 'calibrated' | 'quick',
  *   seed?: string,
  *   optics?: Record<string, any>,
+ *   powerPreference?: 'low-power' | 'default' | 'high-performance',
+ *   pointerWakePad?: number,
+ *   destroyEngineOnCleanup?: boolean,
  *   registerSurfaces?: boolean,
  *   fluidControls?: boolean,
  * }} [opts]
@@ -123,16 +126,30 @@ export function initGoogleLiquidGlass(
 ) {
   const cleanups = [];
 
+  const opticalPartial = {};
+  if (opts.optics && typeof opts.optics === 'object') {
+    Object.assign(opticalPartial, opts.optics);
+  }
+  if (opts.powerPreference !== undefined) {
+    opticalPartial.powerPreference = opts.powerPreference;
+  }
+  if (opts.pointerWakePad !== undefined) {
+    opticalPartial.pointerWakePad = opts.pointerWakePad;
+  }
+  if (Object.keys(opticalPartial).length > 0) {
+    setOpticalConfig(opticalPartial);
+  }
+
   setOpticalTier(opts.tier || 'auto');
   setMotionPreset(opts.preset || 'fluid');
-
-  if (opts.optics && typeof opts.optics === 'object') {
-    setOpticalConfig(opts.optics);
-  }
 
   if (opts.seed) {
     const seedRes = applyDynamicSeed(opts.seed);
     cleanups.push(seedRes.cleanup);
+  }
+
+  if (opts.destroyEngineOnCleanup) {
+    cleanups.push(() => getOpticalEngine().destroy());
   }
 
   if (!root || typeof root.querySelectorAll !== 'function') {

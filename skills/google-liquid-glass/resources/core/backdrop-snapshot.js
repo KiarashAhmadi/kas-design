@@ -15,6 +15,7 @@ const GLASS_SKIP_SELECTOR = [
   '[data-glg-engine-canvas]',
   '[data-glg-surface]',
   '[data-glg-webgl-active="true"]',
+  '[data-glg-backdrop-ignore]',
   '.glg-glass-clear',
   '.glg-glass-tinted',
   '.glg-glass-card',
@@ -22,8 +23,36 @@ const GLASS_SKIP_SELECTOR = [
   '.glg-glass-bar',
   '.glg-btn-glass',
   '.glg-tabs-lens',
+  '.glg-tab',
+  '[role="tab"]',
   '.glg-ripple-wave',
 ].join(',');
+
+const COMPLEX_SVG_SELECTOR =
+  'defs, linearGradient, radialGradient, filter, image, text, use, clipPath, mask, pattern, foreignObject';
+
+function isComplexSvg(svgEl, w, h) {
+  if (w <= 32 && h <= 32) {
+    return Boolean(svgEl.querySelector?.(COMPLEX_SVG_SELECTOR));
+  }
+  return true;
+}
+
+function isGlassOnlyMutation(mutation) {
+  const allGlass = (nodes) => {
+    for (let i = 0; i < nodes.length; i += 1) {
+      const n = nodes[i];
+      if (n.nodeType !== 1) return false;
+      if (!n.matches?.(GLASS_SKIP_SELECTOR)) return false;
+    }
+    return true;
+  };
+  return (
+    (mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0) &&
+    allGlass(mutation.addedNodes) &&
+    allGlass(mutation.removedNodes)
+  );
+}
 
 // ── Color & CSS Gradient Parsing ─────────────────────────────────────────────
 
@@ -509,7 +538,11 @@ export function createBackdropSnapshotter(opts = {}) {
   let capturedScrollX = isBrowser ? window.scrollX : 0;
   let capturedScrollY = isBrowser ? window.scrollY : 0;
   let pendingTimer = null;
+  let lastCaptureTime = 0;
+  let surfaceRectsProvider = typeof opts.getSurfaceRects === 'function' ? opts.getSurfaceRects : null;
   let destroyed = false;
+
+  const MIN_CAPTURE_INTERVAL_MS = 64;
 
   const notify = () => {
     for (const fn of listeners) {
@@ -525,10 +558,13 @@ export function createBackdropSnapshotter(opts = {}) {
     if (!isBrowser || destroyed) return;
     dirty = true;
     if (pendingTimer !== null) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const sinceLast = now - lastCaptureTime;
+    const wait = Math.max(delayMs, lastCaptureTime > 0 ? MIN_CAPTURE_INTERVAL_MS - sinceLast : 0);
     pendingTimer = window.setTimeout(() => {
       pendingTimer = null;
-      if (!destroyed) capture();
-    }, delayMs);
+      if (!destroyed && dirty) capture();
+    }, Math.max(0, wait));
   };
 
   const resolveRootBgColor = () => {
@@ -580,9 +616,66 @@ export function createBackdropSnapshotter(opts = {}) {
 
   function capture() {
     if (!isBrowser || !canvas || !ctx || destroyed) return version;
+    if (document.hidden) {
+      dirty = true;
+      return version;
+    }
+
+    if (pendingTimer !== null) {
+      window.clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
 
     viewportWidth = Math.max(1, window.innerWidth || 1280);
     viewportHeight = Math.max(1, window.innerHeight || 720);
+    const minY = -overscanY - 20;
+    const maxY = viewportHeight + overscanY + 20;
+
+    // Optional surface-region culling: when a provider supplies active glass rects,
+    // skip painting & SVG-serializing DOM subtrees outside their padded envelopes.
+    let targetRegions = null;
+    if (surfaceRectsProvider) {
+      try {
+        const rawRects = surfaceRectsProvider();
+        if (Array.isArray(rawRects)) {
+          if (rawRects.length === 0) {
+            dirty = true;
+            lastCaptureTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            return version;
+          }
+          const docEl = document.documentElement;
+          const canScrollY = docEl ? docEl.scrollHeight > viewportHeight + 2 : false;
+          const canScrollX = docEl ? docEl.scrollWidth > viewportWidth + 2 : false;
+          const padX = canScrollX ? 120 : 48;
+          const padY = canScrollY ? overscanY + 48 : 48;
+          targetRegions = rawRects.map((r) => ({
+            left: Math.max(-20, r.left - padX),
+            top: Math.max(minY, r.top - padY),
+            right: Math.min(viewportWidth + 20, r.right + padX),
+            bottom: Math.min(maxY, r.bottom + padY),
+          }));
+        }
+      } catch {
+        targetRegions = null;
+      }
+    }
+
+    const overlapsTargets = (rect) => {
+      if (!targetRegions) return true;
+      for (let i = 0; i < targetRegions.length; i += 1) {
+        const t = targetRegions[i];
+        if (
+          rect.right >= t.left &&
+          rect.left <= t.right &&
+          rect.bottom >= t.top &&
+          rect.top <= t.bottom
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const dpr = Math.min(window.devicePixelRatio || 1, maxScale);
     const totalH = viewportHeight + overscanY * 2;
     const maxDim = 1440;
@@ -615,8 +708,6 @@ export function createBackdropSnapshotter(opts = {}) {
     // 2. Walk visible DOM nodes in paint order (skipping glass surfaces)
     const rootNode = document.body;
     if (rootNode) {
-      const minY = -overscanY - 20;
-      const maxY = viewportHeight + overscanY + 20;
       let paintedNodes = 0;
       const MAX_PAINT_NODES = 320;
 
@@ -644,23 +735,27 @@ export function createBackdropSnapshotter(opts = {}) {
         const rect = el.getBoundingClientRect();
         const isStage = inBackdropStage || el.hasAttribute('data-glg-backdrop');
 
-        // Quick viewport + overscan vertical cull for block boxes
-        if (
-          rect.width > 0 &&
-          rect.height > 0 &&
-          (rect.bottom < minY || rect.top > maxY || rect.right < -20 || rect.left > viewportWidth + 20)
-        ) {
-          // Only skip subtree if overflow clips children
-          if (cs.overflow !== 'visible' && cs.overflowY !== 'visible') return;
-        }
-
-        const isVisibleRect =
+        const inViewport =
           rect.width >= 2 &&
           rect.height >= 2 &&
           rect.bottom >= minY &&
           rect.top <= maxY &&
           rect.right >= -20 &&
           rect.left <= viewportWidth + 20;
+        const hitsTarget = inViewport && overlapsTargets(rect);
+
+        // Skip entire subtree when clipped outside viewport or outside all target surface envelopes
+        if (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          (!inViewport || !hitsTarget) &&
+          cs.overflow !== 'visible' &&
+          cs.overflowY !== 'visible'
+        ) {
+          return;
+        }
+
+        const isVisibleRect = hitsTarget;
 
         if (isVisibleRect) {
           const x = rect.left;
@@ -712,11 +807,11 @@ export function createBackdropSnapshotter(opts = {}) {
                 }
               } else {
                 drawSvgFallbackShapes(ctx, el, x, y, w, h);
-                if (!cachedSvg && typeof XMLSerializer !== 'undefined') {
+                if (!cachedSvg && typeof XMLSerializer !== 'undefined' && isComplexSvg(el, w, h)) {
                   try {
                     const xml = new XMLSerializer().serializeToString(el);
                     const img = new Image();
-                    img.onload = () => scheduleCapture(24);
+                    img.onload = () => scheduleCapture(48);
                     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
                     svgCache.set(el, img);
                   } catch {
@@ -753,6 +848,7 @@ export function createBackdropSnapshotter(opts = {}) {
 
     version += 1;
     dirty = false;
+    lastCaptureTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
     notify();
     return version;
   }
@@ -820,11 +916,23 @@ export function createBackdropSnapshotter(opts = {}) {
   }
 
   // ── Lifecycle Listeners (Zero-polling, wake only on changes) ──
-  const onResize = () => scheduleCapture(40);
+  const onResize = () => {
+    if (!isBrowser) return;
+    const nw = Math.max(1, window.innerWidth || 1280);
+    const nh = Math.max(1, window.innerHeight || 720);
+    if (nw === viewportWidth && nh === viewportHeight) return;
+    if (version === 0 && !dirty) return;
+    scheduleCapture(80);
+  };
   const onSeedChange = () => scheduleCapture(16);
   const onMediaLoad = (e) => {
     if (e.target && e.target.tagName === 'IMG' && !isInsideGlass(e.target)) {
-      scheduleCapture(24);
+      scheduleCapture(32);
+    }
+  };
+  const onVisibilityChange = () => {
+    if (!document.hidden && dirty && !destroyed) {
+      scheduleCapture(16);
     }
   };
 
@@ -834,13 +942,14 @@ export function createBackdropSnapshotter(opts = {}) {
   const onScroll = () => {
     const dy = Math.abs((window.scrollY || 0) - capturedScrollY);
     if (dy > overscanY * 0.65) {
-      capture();
+      // Never block scroll with a synchronous DOM walk; throttle via scheduleCapture.
+      scheduleCapture(48);
     } else {
       if (scrollSettleTimer) window.clearTimeout(scrollSettleTimer);
       scrollSettleTimer = window.setTimeout(() => {
         scrollSettleTimer = null;
         if (!destroyed && Math.abs((window.scrollY || 0) - capturedScrollY) > 4) {
-          capture();
+          scheduleCapture(0);
         }
       }, 140);
     }
@@ -851,6 +960,7 @@ export function createBackdropSnapshotter(opts = {}) {
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('glg:seedchange', onSeedChange);
     document.addEventListener('load', onMediaLoad, true);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     if (typeof MutationObserver !== 'undefined') {
       themeObserver = new MutationObserver((mutations) => {
@@ -860,6 +970,7 @@ export function createBackdropSnapshotter(opts = {}) {
             return;
           }
           if (m.type === 'childList') {
+            if (isGlassOnlyMutation(m)) continue;
             const target = m.target instanceof Element ? m.target : null;
             if (target && !isInsideGlass(target) && (target.hasAttribute('data-glg-backdrop') || target.closest?.('[data-glg-backdrop]'))) {
               scheduleCapture(32);
@@ -907,6 +1018,9 @@ export function createBackdropSnapshotter(opts = {}) {
       return capturedScrollY;
     },
     capture,
+    setSurfaceRectsProvider(fn) {
+      surfaceRectsProvider = typeof fn === 'function' ? fn : null;
+    },
     invalidate(immediate = false) {
       dirty = true;
       if (immediate) return capture();
@@ -923,17 +1037,34 @@ export function createBackdropSnapshotter(opts = {}) {
       return () => listeners.delete(fn);
     },
     destroy() {
+      if (destroyed) return;
       destroyed = true;
-      if (pendingTimer !== null) window.clearTimeout(pendingTimer);
-      if (scrollSettleTimer !== null) window.clearTimeout(scrollSettleTimer);
+      if (pendingTimer !== null) {
+        window.clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+      if (scrollSettleTimer !== null) {
+        window.clearTimeout(scrollSettleTimer);
+        scrollSettleTimer = null;
+      }
       if (isBrowser) {
         window.removeEventListener('resize', onResize);
         window.removeEventListener('scroll', onScroll);
         window.removeEventListener('glg:seedchange', onSeedChange);
         document.removeEventListener('load', onMediaLoad, true);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
       }
       themeObserver?.disconnect();
+      themeObserver = null;
       listeners.clear();
+      surfaceRectsProvider = null;
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      if (singletonSnapshotter === api) {
+        singletonSnapshotter = null;
+      }
     },
   };
 
@@ -955,7 +1086,8 @@ export function getBackdropSnapshotter() {
  * @param {boolean} [immediate=false]
  */
 export function invalidateBackdrop(immediate = false) {
-  return getBackdropSnapshotter().invalidate(immediate);
+  if (!singletonSnapshotter) return 0;
+  return singletonSnapshotter.invalidate(immediate);
 }
 
 /**

@@ -123,9 +123,49 @@ export function onMotionPresetChange(cb) {
 const activeDrivers = new Set();
 let driverRafId = null;
 let lastFrameTime = 0;
+let lastWheelTimestamp = -1e9;
+let visibilityListenerAttached = false;
+let wheelListenerAttached = false;
+
+function ensureGlobalPhysicsListeners() {
+  if (!isBrowser) return;
+  if (!visibilityListenerAttached) {
+    visibilityListenerAttached = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (driverRafId !== null) {
+          window.cancelAnimationFrame(driverRafId);
+          driverRafId = null;
+        }
+        lastFrameTime = 0;
+      } else if (activeDrivers.size > 0 && driverRafId === null) {
+        lastFrameTime = 0;
+        driverRafId = window.requestAnimationFrame(runDrivers);
+      }
+    });
+  }
+  if (!wheelListenerAttached) {
+    wheelListenerAttached = true;
+    const markScroll = () => {
+      lastWheelTimestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    };
+    window.addEventListener('wheel', markScroll, { passive: true });
+    window.addEventListener('scroll', markScroll, { passive: true });
+  }
+}
+
+function isRecentlyScrolling(windowMs = 120) {
+  if (!isBrowser) return false;
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return now - lastWheelTimestamp < windowMs;
+}
 
 function runDrivers(now) {
   driverRafId = null;
+  if (isBrowser && document.hidden) {
+    lastFrameTime = 0;
+    return;
+  }
   // Cap raw dt at 0.25s (supports software GPUs down to 4 FPS in real wall-clock time while
   // guarding against multi-second tab-switch jumps; createSpring sub-steps in <= 8ms increments).
   const dt = lastFrameTime > 0 ? Math.min(0.25, Math.max(0.001, (now - lastFrameTime) / 1000)) : 1 / 60;
@@ -138,7 +178,7 @@ function runDrivers(now) {
     }
   }
 
-  if (activeDrivers.size > 0 && isBrowser) {
+  if (activeDrivers.size > 0 && isBrowser && !document.hidden) {
     driverRafId = window.requestAnimationFrame(runDrivers);
   } else {
     lastFrameTime = 0;
@@ -147,9 +187,12 @@ function runDrivers(now) {
 
 function scheduleDriver(fn) {
   activeDrivers.add(fn);
-  if (isBrowser && driverRafId === null) {
-    lastFrameTime = 0;
-    driverRafId = window.requestAnimationFrame(runDrivers);
+  if (isBrowser) {
+    ensureGlobalPhysicsListeners();
+    if (driverRafId === null && !document.hidden) {
+      lastFrameTime = 0;
+      driverRafId = window.requestAnimationFrame(runDrivers);
+    }
   }
 }
 
@@ -474,8 +517,10 @@ export function attachFluidPhysics(el, opts = {}) {
 
     if (atRest && !hovered && !pressed) {
       el.style.transform = '';
+      el.style.willChange = '';
+      if (el.dataset) delete el.dataset.glgAnimating;
       if (surface) surface.setStretch(0, 0);
-      getOpticalEngine().requestRender();
+      else getOpticalEngine().requestRender();
       animating = false;
       return false;
     }
@@ -483,10 +528,13 @@ export function attachFluidPhysics(el, opts = {}) {
     el.style.transform = `translate3d(${rTx.value.toFixed(2)}px, ${rTy.value.toFixed(2)}px, 0) scale3d(${rSx.value.toFixed(4)}, ${rSy.value.toFixed(4)}, 1)`;
     if (surface) {
       surface.setStretch(rSx.value - 1, rSy.value - 1);
+    } else {
+      getOpticalEngine().requestRender();
     }
-    getOpticalEngine().requestRender();
 
     if (allSettled) {
+      el.style.willChange = '';
+      if (el.dataset) delete el.dataset.glgAnimating;
       animating = false;
       return false;
     }
@@ -497,6 +545,8 @@ export function attachFluidPhysics(el, opts = {}) {
     if (prefersReducedMotion()) return;
     if (!animating) {
       animating = true;
+      el.style.willChange = 'transform';
+      if (el.dataset) el.dataset.glgAnimating = 'true';
       scheduleDriver(stepAll);
     }
   };
@@ -518,6 +568,7 @@ export function attachFluidPhysics(el, opts = {}) {
 
   const onPointerEnter = (e) => {
     if (prefersReducedMotion() || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    if (e.pointerType === 'mouse' && isRecentlyScrolling(120)) return;
     hovered = true;
     cachedBaseRect = el.getBoundingClientRect();
     const tune = getTuning();
@@ -617,6 +668,7 @@ export function attachFluidPhysics(el, opts = {}) {
     rippleCleanup = attachGlassRipple(el);
   }
 
+  ensureGlobalPhysicsListeners();
   el.addEventListener('pointerenter', onPointerEnter);
   el.addEventListener('pointermove', onPointerMove);
   el.addEventListener('pointerdown', onPointerDown);
@@ -635,6 +687,8 @@ export function attachFluidPhysics(el, opts = {}) {
     el.removeEventListener('pointerleave', onPointerLeave);
     el.removeEventListener('pointercancel', onPointerLeave);
     el.style.transform = '';
+    el.style.willChange = '';
+    if (el.dataset) delete el.dataset.glgAnimating;
     if (originalRadius !== null) el.style.borderRadius = originalRadius;
     const surface = getSurfaceHandle();
     if (surface) surface.setStretch(0, 0);
@@ -1003,6 +1057,8 @@ export function attachTravellingLens(container, opts = {}) {
     getOpticalEngine().requestRender();
 
     if (rx.settled && rw.settled) {
+      lens.style.willChange = '';
+      if (lens.dataset) delete lens.dataset.glgAnimating;
       if (surfaceHandle) surfaceHandle.setStretch(0, 0);
       running = false;
       return false;
@@ -1040,6 +1096,8 @@ export function attachTravellingLens(container, opts = {}) {
     wSpring.set(w);
     if (!running) {
       running = true;
+      lens.style.willChange = 'transform';
+      if (lens.dataset) lens.dataset.glgAnimating = 'true';
       scheduleDriver(stepLens);
     }
   };
@@ -1093,6 +1151,8 @@ export function attachTravellingLens(container, opts = {}) {
     observer?.disconnect();
     ro?.disconnect();
     container.removeEventListener('keydown', onKeyDown);
+    lens.style.willChange = '';
+    if (lens.dataset) delete lens.dataset.glgAnimating;
     surfaceHandle?.destroy();
   };
 }
