@@ -1,6 +1,6 @@
 # kas-design
 
-**Google Liquid Glass (`google-liquid-glass`)** — a framework-agnostic optical Liquid Glass design system, React 19 + Tailwind v4 shadcn registry, and reusable Google Antigravity skill pairing **true WebGL2 optical refraction & full fluid physics** with **Google Material 3 Expressive** identity.
+**Google Liquid Glass (`google-liquid-glass`)**: a reusable agent skill and design system for building web interfaces with **real optical glass and fluid spring physics** in Google's Material 3 Expressive style. It works the same in any language or framework that renders to a browser or webview, and leaves that choice to you or your agent.
 
 > **Design thesis:** Tonal surfaces structure the workspace; true optical Liquid Glass elevates interactive controls, travelling lenses, and floating overlays — with `0%` idle GPU burn and guaranteed WCAG AA `≥ 4.5:1` contrast.
 
@@ -12,7 +12,8 @@
 - **Full Fluid Physics by Default** — Damped harmonic springs with hover swell wobble, rubber-band pointer pull/stretch, `< 6px` intentional neighbor cohesion melting (`[data-glg-cohesion]`), press bloom + M3 pill-to-squircle morphing, and dual-family Spatial vs. critically damped (`ζ = 1.0`, zero overshoot) Effects springs — plus opt-in `calibrated` & `quick` presets and automatic `prefers-reduced-motion` support.
 - **Material 3 Expressive + OKLCH Dynamic Color** — Cool Google Blue (`#0B57D0`) light and dark tonal containers plus a perceptual OKLCH seed generator (`GOOGLE_SEED_PRESETS`: `googleBlue`, `geminiViolet`, `emerald`, `amber`, `crimson`, `teal`) mathematically guaranteeing **WCAG AA `≥ 4.5:1`** contrast across every foreground/container pair.
 - **Complete 22-Verb Component Kit (27 Symbols)** — Zero-dependency Vanilla ES modules + drop-in CSS covering every UI verb (`GlassButton`, `GlassFAB`, `GlassActionPill`, `GlassButtonGroup`, `GlassTabs`/`GlassLens`, `GlassBadge`, `GlassSlideToConfirm`, `GlassCard`/`TonalCard`, `GlassSwitch`, `GlassCheckbox`, `GlassSlider`/`GlassCounter`, `GlassInput`, `GlassSearch`, `GlassDateReel`, `GlassPopup`, `GlassSelect`, `GlassDropdownMenu`, `GlassPopover`, `GlassMenu`, `GlassDialog`, `GlassAccordion`, `GlassToaster`, `GlassCarousel`, and 4-color Google `sweepPage`).
-- **React 19 + Tailwind v4 Layer & shadcn Registry** — Copy-paste React 19 components wrapping the shared core & zero-dependency `a11y.js` (no Radix, Base UI, or framer-motion), installable verbatim via `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/<item>.json`.
+- **Any Stack, Equal Results**: One call, `mountGlass()`, starts everything and keeps up with DOM rendered later by a framework, router, or server. Type declarations are included. An optional typed React adapter wraps the same engine.
+- **Enforced Quality**: `scripts/audit-glass.mjs` opens the finished app in a real browser and fails shortcuts such as CSS-only blur, flat backdrops, dead controls, unreadable text, and idle GPU work.
 - **Agent-Ready Discovery & Zero-Build Showcase** — Ships `llms.txt` / `llms-full.txt`, a live zero-build showcase (`examples/showcase.html`) with cohesion drag-to-melt sandbox and real-time optics/tier/seed controls, and a zero-dependency automated verification suite (`scripts/verify-skill.mjs`).
 
 ---
@@ -26,14 +27,14 @@ kas-design/
 ├── llms.txt                                 # Concise LLM/agent discovery index & registry URLs
 ├── llms-full.txt                            # Complete generated agent compendium
 ├── registry/
-│   ├── registry.json                        # Official shadcn registry manifest
-│   ├── r/                                   # Hosted shadcn JSON items (bundles + 25 component slugs)
+│   ├── registry.json                        # Registry for the optional React adapter
+│   ├── r/                                   # Registry items (bundles + 25 component slugs)
 │   │   ├── all.json                         # Complete 22-verb kit + core + tokens
 │   │   ├── core.json                        # Optical engine, GlassProvider, GlassSurface
 │   │   ├── tokens.json                      # Tokens & stylesheets
 │   │   ├── actions.json / inputs.json / overlays.json
 │   │   └── glass-*.json / sweep-page.json   # 25 individual component registry items
-│   └── react/google-liquid-glass/           # React 19 + Tailwind v4 component layer
+│   └── react/google-liquid-glass/           # Optional React adapter
 │       ├── index.ts
 │       ├── provider.tsx
 │       ├── glass-surface.tsx
@@ -44,10 +45,13 @@ kas-design/
 │   ├── build-artifacts.mjs                  # Zero-dep generator for registry/r/*.json & llms*.txt
 │   └── verify-skill.mjs                     # Zero-dep syntax, sync, CSS, & WCAG AA verifier
 └── skills/google-liquid-glass/
-    ├── SKILL.md                             # Agent runbook, install-verbatim rules, 22-verb matrix & QA
+    ├── SKILL.md                             # Agent runbook: stack choice, setup, rules, finish line
+    ├── scripts/audit-glass.mjs              # Quality audit for finished apps (Node 18+, Chromium)
     ├── references/
+    │   ├── glass-quality.md                 # Quality bar, backdrop recipes, banned shortcuts
+    │   ├── stack-integration.md             # Setup, events, and state in any stack
     │   ├── design-tokens.md                 # Google Blue, Dynamic Color, optical tiers & springs
-    │   ├── components.md                    # Full 22-verb Vanilla + React 19 + shadcn cookbook
+    │   ├── components.md                    # Markup and options for all 22 verbs
     │   └── layout-patterns.md               # Workspace shell, WebGL2 stacking & cohesion spacing
     ├── resources/
     │   ├── tokens.css                       # M3 tonal tokens, themes, springs & optical tier hooks
@@ -57,6 +61,7 @@ kas-design/
     │   │   ├── index.js
     │   │   ├── webgl-engine.js
     │   │   ├── backdrop-snapshot.js
+    │   │   ├── css-backdrop-paint.js
     │   │   ├── svg-sdf-fallback.js
     │   │   ├── physics.js
     │   │   ├── dynamic-color.js
@@ -77,37 +82,27 @@ kas-design/
 
 ## Install & Use
 
-### 1. React 19 + Tailwind v4 (shadcn CLI — Recommended)
+### 1. In a project, any stack
 
-Install the full kit or individual verbs verbatim from GitHub Pages:
-
-```bash
-# Install everything (optical core, tokens, provider, all 22 verbs)
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/all.json
-
-# Or install only the core engine + specific verbs
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/core.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-button.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-tabs.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-dialog.json
-```
-
-### 2. Vanilla HTML / Vue / Svelte / Angular (Zero Build)
-
-Copy `skills/google-liquid-glass/resources/` verbatim into your project, link `resources/components/components.css`, and initialize once on mount:
+Copy `skills/google-liquid-glass/resources/` into a folder your project serves or bundles, then:
 
 ```html
-<link rel="stylesheet" href="./resources/components/components.css" />
+<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />
 <script type="module">
-  import { initGoogleLiquidGlass } from './resources/core/index.js';
-  import { initAllComponents } from './resources/components/index.js';
-
-  initGoogleLiquidGlass(document, { tier: 'auto', preset: 'fluid' });
-  initAllComponents(document);
+  import { mountGlass } from '/google-liquid-glass/components/index.js';
+  mountGlass();
 </script>
 ```
 
-### 3. Install as a Google Antigravity Skill
+[stack-integration.md](skills/google-liquid-glass/references/stack-integration.md) shows where these lines go in each framework and server language. React projects can optionally use typed wrappers: `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/all.json`.
+
+Check the result against the running app:
+
+```bash
+node skills/google-liquid-glass/scripts/audit-glass.mjs <project-dir> --url http://localhost:3000
+```
+
+### 2. As a Google Antigravity skill
 
 Works across **Antigravity App**, **Antigravity IDE**, and **Antigravity CLI**.
 
@@ -141,7 +136,7 @@ python3 -m http.server 8000
 # Open http://localhost:8000/skills/google-liquid-glass/examples/showcase.html
 ```
 
-Test real WebGL2 Snell refraction, rim chromatic dispersion, the `< 6px` cohesion drag-to-melt sandbox, live optical & Dynamic Color sliders, tier overrides (`auto`/`webgl2`/`svg`/`css`), `0%` idle RAF telemetry, all 22 verbs, and copyable HTML / React 19 / shadcn snippets.
+Test real WebGL2 Snell refraction, rim chromatic dispersion, the `< 6px` cohesion drag-to-melt sandbox, live optical & Dynamic Color sliders, tier overrides (`auto`/`webgl2`/`svg`/`css`), `0%` idle RAF telemetry, all 22 verbs, and copyable snippets.
 
 ---
 

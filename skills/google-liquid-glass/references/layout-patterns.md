@@ -137,12 +137,14 @@ If an ancestor container wrapping glass controls (such as `.app-shell`, `.hero-b
 - `transform: translateZ(0);` (or any non-`none` `transform` / `filter` / `will-change: transform`)
 - `opacity: 0.99;` (any `< 1`)
 
-then all glass elements inside it are **trapped at `z-index: 0` — underneath the `z-index: 1` WebGL2 canvas**! The refracted lens will draw *over* the button's text and icons, washing them out.
+then the glass inside it is **trapped below the canvas**. To keep the label readable, the engine drops that element to a simpler per-element lens, sets `data-glg-fallback="trapped"`, and warns in the console. You lose rim refraction, liquid merging, and pointer light, so the quality audit fails it.
+
+Glass that floats above other glass (a sticky bar or dock with a `z-index` above 2) also renders per element, because it has to refract the controls scrolling beneath it. That is expected and passes.
 
 **Required Rules:**
 1. Keep layout containers, hero stage wrappers, and section grids **stacking-context-free** (`z-index: auto`, no `isolation: isolate`, no gratuitous `transform`/`opacity`).
 2. Mark floating overlays that must sit above `z-index: 2` controls with `data-glg-surface="overlay"` (handled automatically by `GlassPopup`, `GlassSelect`, `GlassDialog`, `GlassPopover`, `GlassMenu`, `GlassDropdownMenu`)—they retain high-frost CSS backdrop-filter above `z: 2` while WebGL2 still renders SDF liquid necks seamlessly.
-3. Never nest a registered glass surface inside another registered glass surface (`glass-on-glass`). `initGoogleLiquidGlass()` automatically skips nested glass descendants unless explicitly overridden, and `tokens.css` strips double `backdrop-filter`.
+3. Never nest a registered glass surface inside another registered glass surface (`glass-on-glass`). `initGoogleLiquidGlass()` and `mountGlass()` automatically skip nested glass descendants unless explicitly overridden, and `tokens.css` strips double `backdrop-filter`.
 
 ---
 
@@ -172,7 +174,7 @@ Because our optical engine supports real SDF smooth-min (`smin`) liquid melting 
 
 Clear optical glass (`.glg-glass-clear`, `.glg-btn-glass`, `GlassCard`) needs visual energy behind it so Snell refraction, rim chromatic dispersion, and ambient neighbor color mirroring read immediately:
 
-1. **Tag rich visual stages with `data-glg-backdrop`:** The live DOM backdrop snapshotter (`backdrop-snapshot.js`) captures underlying CSS `linear-gradient` / `radial-gradient` / `conic-gradient`, `<img>`, `<canvas>`, `<svg>`, and `[data-glg-backdrop]` blocks (excluding glass surfaces themselves) into the WebGL2 backdrop texture.
+1. **Tag rich visual stages with `data-glg-backdrop`:** The live DOM backdrop snapshotter (`backdrop-snapshot.js`) captures CSS backgrounds, `<img>`, `<canvas>`, `<video>`, `<svg>`, and text (excluding glass surfaces themselves) into the WebGL2 backdrop texture.
 2. **Design Google-palette chromatic backdrops:** Blend expressive Google Blue (`#1A73E8`), Indigo (`#6555EB`), Teal (`#00897B`), Emerald (`#188038`), or warm Amber/Coral light washes with crisp geometric shapes or photography so bevel refraction visibly bends lines along the glass edge while the flat center stays calm and readable.
 3. **Let adaptive tone protect contrast:** Do not hardcode white or black text on clear glass over dynamic imagery—leave `adaptiveTone: true` (default) so the engine updates `[data-glg-tone="light|dark"]` automatically for WCAG AA `≥ 4.5:1` contrast.
 4. **Over flat tonal sheets:** Skip clear glass and reach for `GlassButton` (`variant="filled"` or `variant="tonal"`) and `TonalCard`.

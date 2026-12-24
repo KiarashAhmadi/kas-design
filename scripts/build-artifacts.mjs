@@ -26,9 +26,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const REGISTRY_SCHEMA = 'https://ui.shadcn.com/schema/registry.json';
 const REGISTRY_ITEM_SCHEMA = 'https://ui.shadcn.com/schema/registry-item.json';
-const REGISTRY_BASE_URL = 'https://kiarashahmadi.github.io/kas-design/r';
+const REGISTRY_BASE_URL = 'https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r';
 const REPO_URL = 'https://github.com/KiarashAhmadi/kas-design';
-const HOMEPAGE_URL = 'https://kiarashahmadi.github.io/kas-design/';
+const HOMEPAGE_URL = REPO_URL;
 const AUTHOR = 'Kiarash Ahmadi (kas-design)';
 
 const REGISTRY_DIR = path.join(ROOT_DIR, 'registry');
@@ -102,6 +102,21 @@ const TOKEN_FILES = [
 
 const CORE_FILES = [
   fileSpec(
+    'skills/google-liquid-glass/resources/core/css-backdrop-paint.js',
+    'registry:lib',
+    'lib/google-liquid-glass/core/css-backdrop-paint.js'
+  ),
+  fileSpec(
+    'skills/google-liquid-glass/resources/core/index.d.ts',
+    'registry:lib',
+    'lib/google-liquid-glass/core/index.d.ts'
+  ),
+  fileSpec(
+    'skills/google-liquid-glass/resources/components/component.d.ts',
+    'registry:lib',
+    'lib/google-liquid-glass/components/component.d.ts'
+  ),
+  fileSpec(
     'skills/google-liquid-glass/resources/core/a11y.js',
     'registry:lib',
     'lib/google-liquid-glass/core/a11y.js'
@@ -155,6 +170,11 @@ const CORE_FILES = [
 
 const ACTIONS_FILES = [
   fileSpec(
+    'skills/google-liquid-glass/resources/components/actions.d.ts',
+    'registry:lib',
+    'lib/google-liquid-glass/components/actions.d.ts'
+  ),
+  fileSpec(
     'skills/google-liquid-glass/resources/components/actions.js',
     'registry:lib',
     'lib/google-liquid-glass/components/actions.js'
@@ -172,6 +192,11 @@ const ACTIONS_FILES = [
 ];
 
 const INPUTS_FILES = [
+  fileSpec(
+    'skills/google-liquid-glass/resources/components/inputs.d.ts',
+    'registry:lib',
+    'lib/google-liquid-glass/components/inputs.d.ts'
+  ),
   fileSpec(
     'skills/google-liquid-glass/resources/components/inputs.js',
     'registry:lib',
@@ -191,6 +216,11 @@ const INPUTS_FILES = [
 
 const OVERLAYS_FILES = [
   fileSpec(
+    'skills/google-liquid-glass/resources/components/overlays.d.ts',
+    'registry:lib',
+    'lib/google-liquid-glass/components/overlays.d.ts'
+  ),
+  fileSpec(
     'skills/google-liquid-glass/resources/components/overlays.js',
     'registry:lib',
     'lib/google-liquid-glass/components/overlays.js'
@@ -208,6 +238,11 @@ const OVERLAYS_FILES = [
 ];
 
 const ALL_BARREL_FILES = [
+  fileSpec(
+    'skills/google-liquid-glass/resources/components/index.d.ts',
+    'registry:lib',
+    'lib/google-liquid-glass/components/index.d.ts'
+  ),
   fileSpec(
     'skills/google-liquid-glass/resources/components/index.js',
     'registry:lib',
@@ -749,7 +784,7 @@ const VERB_SLUGS_MAP = new Map([
 
 function buildVerbTableMarkdown() {
   const rows = [
-    '| # | Verb | Category | Component(s) | shadcn Slug(s) | Material Role |',
+    '| # | Verb | Category | Component(s) | Slug(s) | Material Role |',
     '| :-: | :--- | :--- | :--- | :--- | :--- |',
   ];
   COMPONENT_VERBS.forEach((entry, idx) => {
@@ -771,44 +806,44 @@ function buildLlmsTxt(allItems) {
   const lines = [
     '# Google Liquid Glass (kas-design)',
     '',
-    '> Framework-agnostic optical Liquid Glass design system combining a shared zero-dependency WebGL2 SDF refraction engine (`0%` idle GPU, automatic WebGL2 -> Dynamic SDF SVG -> Calibrated CSS -> Solid degradation), full fluid spring physics by default (`fluid` / `calibrated` / `quick`), OKLCH Material 3 Dynamic Color (`>= 4.5:1` WCAG AA), and a complete 22-verb component kit for both Vanilla ES modules and React 19 + Tailwind v4 via shadcn registry.',
+    '> Real optical glass (WebGL2 refraction, liquid merging) and spring physics in Google Material 3 Expressive style. Plain browser JavaScript and CSS: it works the same in every language and framework that renders to a browser or webview, and favors none.',
     '',
-    '## Golden Rule for AI Agents',
+    '## Rules for AI Agents',
     '',
-    '- **Install or copy verbatim — never re-implement shaders, SVG displacement maps, spring solvers, ARIA focus traps, or glass CSS from prose.**',
-    '- **Tonal hierarchy first, optical glass second:** Never apply glass to structural sidebars/panes and never nest glass-on-glass.',
-    '- **Zero external UI/a11y dependencies:** Both Vanilla and React 19 wrap our shared zero-dep `core/` + `components/` + `a11y.js` (no Radix, no Base UI, no framer-motion).',
+    '- **Choose the stack yourself.** Keep an existing project on its stack; for a new one, pick what suits the product. There is no default or recommended framework.',
+    '- **Use the shipped engine unmodified.** Never write your own shaders, displacement filters, `backdrop-filter`, springs, or focus traps.',
+    '- **Finish with the audit.** `skills/google-liquid-glass/scripts/audit-glass.mjs <project> --url <running app>` must exit 0.',
+    '- **Tonal first, glass second.** No glass on sidebars or data panes, and no glass on glass.',
     '',
-    '## Quick Install',
+    '## Quick Start (any stack)',
     '',
-    '### React 19 + Tailwind v4 (shadcn Registry)',
+    'Copy `skills/google-liquid-glass/resources/` into a folder the project serves or bundles, then:',
     '',
-    '```bash',
-    `npx shadcn@latest add ${depUrl('all')}`,
-    '# Or install core + individual verbs:',
-    `npx shadcn@latest add ${depUrl('core')}`,
-    `npx shadcn@latest add ${depUrl('glass-button')}`,
+    '```html',
+    '<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />',
+    '<script type="module">',
+    "  import { mountGlass } from '/google-liquid-glass/components/index.js';",
+    '  mountGlass();',
+    '</script>',
     '```',
-    '',
-    '### Vanilla HTML / Vue / Svelte / Angular',
-    '',
-    'Copy `skills/google-liquid-glass/resources/{tokens.css,glass-refraction.svg,core/*,components/*}` verbatim, load `components/components.css`, and call `initGoogleLiquidGlass()` + `initAllComponents()`.',
     '',
     '## Core Documentation',
     '',
-    `- [Agent Skill Runbook (SKILL.md)](${REPO_URL}/blob/main/skills/google-liquid-glass/SKILL.md): Five non-negotiable rules, verbatim install workflow, 22-verb matrix, and verification audit`,
+    `- [Agent Skill Runbook (SKILL.md)](${REPO_URL}/blob/main/skills/google-liquid-glass/SKILL.md): Stack choice, setup, design rules, 22-verb matrix, and finish line`,
+    `- [Glass Quality Bar](${REPO_URL}/blob/main/skills/google-liquid-glass/references/glass-quality.md): What real glass does, backdrop recipes, banned shortcuts, and the audit`,
+    `- [Stack Integration](${REPO_URL}/blob/main/skills/google-liquid-glass/references/stack-integration.md): Setup, events, and state for any language or framework`,
     `- [Design Tokens & Optical Engine](${REPO_URL}/blob/main/skills/google-liquid-glass/references/design-tokens.md): Google Blue \`#0B57D0\` + OKLCH Dynamic Color seeds, optical tiers, spring presets, and 4-color Google sweep tokens`,
-    `- [22-Verb Component Cookbook](${REPO_URL}/blob/main/skills/google-liquid-glass/references/components.md): Vanilla ES, declarative HTML, React 19 JSX, shadcn slugs, ARIA contracts, and M3 UX copy`,
+    `- [22-Verb Component Cookbook](${REPO_URL}/blob/main/skills/google-liquid-glass/references/components.md): HTML and JavaScript for every component, ARIA contracts, and UX copy`,
     `- [Google Workspace Layout Patterns](${REPO_URL}/blob/main/skills/google-liquid-glass/references/layout-patterns.md): Adaptive shells, WebGL2 stacking rules (no \`isolation: isolate\` traps), \`< 6px\` cohesion vs \`>= 8px\` gaps`,
     `- [Interactive Zero-Build Showcase](${REPO_URL}/blob/main/skills/google-liquid-glass/examples/showcase.html): Live refraction stages, cohesion drag-to-melt sandbox, optics/color/tier controls, and all 22 verbs`,
-    `- [Full Agent Compendium (llms-full.txt)](${HOMEPAGE_URL}llms-full.txt): Single-file complete documentation and registry reference`,
-    `- [shadcn Registry Manifest](${REPO_URL}/blob/main/registry/registry.json): Machine-readable index of all ${allItems.length} registry items`,
+    `- [Full Agent Compendium (llms-full.txt)](${REPO_URL}/blob/main/llms-full.txt): Single-file complete documentation and registry reference`,
+    `- [Registry for the optional React adapter](${REPO_URL}/blob/main/registry/registry.json): Machine-readable index of all ${allItems.length} registry items`,
     '',
     '## 22-Verb Component Matrix',
     '',
     buildVerbTableMarkdown(),
     '',
-    '## shadcn Registry URLs',
+    '## Optional React Adapter (Registry URLs)',
     '',
     '### Bundles',
     '',
@@ -843,6 +878,8 @@ function buildLlmsFullTxt(allItems) {
   const skillMd = stripFrontmatter(readRepoFile('skills/google-liquid-glass/SKILL.md'));
   const tokensMd = readRepoFile('skills/google-liquid-glass/references/design-tokens.md').trim();
   const componentsMd = readRepoFile('skills/google-liquid-glass/references/components.md').trim();
+  const qualityMd = readRepoFile('skills/google-liquid-glass/references/glass-quality.md').trim();
+  const stackMd = readRepoFile('skills/google-liquid-glass/references/stack-integration.md').trim();
   const layoutMd = readRepoFile('skills/google-liquid-glass/references/layout-patterns.md').trim();
   const reactBarrel = readRepoFile('registry/react/google-liquid-glass/index.ts').trim();
 
@@ -880,11 +917,13 @@ function buildLlmsFullTxt(allItems) {
     '1. Canonical 22-Verb Component Matrix (`COMPONENT_VERBS`)',
     '2. Dynamic Color Seed Presets (`GOOGLE_SEED_PRESETS`)',
     '3. Skill Runbook (`SKILL.md`)',
-    '4. Design Tokens & Tiered Optical Engine (`references/design-tokens.md`)',
-    '5. Complete 22-Verb Component Cookbook (`references/components.md`)',
-    '6. Google Workspace Layout Patterns (`references/layout-patterns.md`)',
-    '7. React 19 + Tailwind v4 Barrel Exports (`registry/react/google-liquid-glass/index.ts`)',
-    '8. Complete shadcn Registry Catalog (`registry/r/*.json`)',
+    '4. Glass Quality Bar (`references/glass-quality.md`)',
+    '5. Stack Integration (`references/stack-integration.md`)',
+    '6. Design Tokens & Tiered Optical Engine (`references/design-tokens.md`)',
+    '7. Complete 22-Verb Component Cookbook (`references/components.md`)',
+    '8. Google Workspace Layout Patterns (`references/layout-patterns.md`)',
+    '9. Optional React Adapter Exports (`registry/react/google-liquid-glass/index.ts`)',
+    '10. Complete shadcn Registry Catalog (`registry/r/*.json`)',
     '',
     '---',
     '',
@@ -906,25 +945,37 @@ function buildLlmsFullTxt(allItems) {
     '',
     '---',
     '',
-    '## 4. Design Tokens & Tiered Optical Engine (`skills/google-liquid-glass/references/design-tokens.md`)',
+    '## 4. Glass Quality Bar (`skills/google-liquid-glass/references/glass-quality.md`)',
+    '',
+    qualityMd,
+    '',
+    '---',
+    '',
+    '## 5. Stack Integration (`skills/google-liquid-glass/references/stack-integration.md`)',
+    '',
+    stackMd,
+    '',
+    '---',
+    '',
+    '## 6. Design Tokens & Tiered Optical Engine (`skills/google-liquid-glass/references/design-tokens.md`)',
     '',
     tokensMd,
     '',
     '---',
     '',
-    '## 5. Complete 22-Verb Component Cookbook (`skills/google-liquid-glass/references/components.md`)',
+    '## 7. Complete 22-Verb Component Cookbook (`skills/google-liquid-glass/references/components.md`)',
     '',
     componentsMd,
     '',
     '---',
     '',
-    '## 6. Google Workspace Layout Patterns (`skills/google-liquid-glass/references/layout-patterns.md`)',
+    '## 8. Google Workspace Layout Patterns (`skills/google-liquid-glass/references/layout-patterns.md`)',
     '',
     layoutMd,
     '',
     '---',
     '',
-    '## 7. React 19 + Tailwind v4 Barrel Exports (`registry/react/google-liquid-glass/index.ts`)',
+    '## 9. Optional React Adapter Exports (`registry/react/google-liquid-glass/index.ts`)',
     '',
     '```ts',
     reactBarrel,
@@ -932,7 +983,7 @@ function buildLlmsFullTxt(allItems) {
     '',
     '---',
     '',
-    '## 8. Complete shadcn Registry Catalog (`registry/r/*.json`)',
+    '## 10. Complete shadcn Registry Catalog (`registry/r/*.json`)',
     '',
     registrySummary,
     '',

@@ -3803,20 +3803,35 @@ const INPUT_SELECTOR = Object.keys(INPUT_REGISTRY)
   .map((k) => `[data-glg-component="${k}"]`)
   .join(', ');
 
+/** Returns the input component mounted on `el`, if any. */
+export function getInputInstance(el) {
+  return (el && INSTANCE_MAP.get(el)) || null;
+}
+
+/** Mounts the input component declared by `data-glg-component` on `el`, or returns null. */
+export function mountInput(el) {
+  const ComponentClass = INPUT_REGISTRY[el?.dataset?.glgComponent];
+  if (!ComponentClass || INSTANCE_MAP.has(el)) return null;
+  try {
+    return ComponentClass.mount(el);
+  } catch (error) {
+    console.warn(`[Google Liquid Glass] Could not mount "${el.dataset.glgComponent}":`, el, error);
+    return null;
+  }
+}
+
 export function initInputs(root = typeof document !== 'undefined' ? document : null) {
   if (!root || typeof root.querySelectorAll !== 'function') {
     return () => {};
   }
 
   const mounted = [];
-  const nodes = root.querySelectorAll(INPUT_SELECTOR);
+  const nodes = Array.from(root.querySelectorAll(INPUT_SELECTOR));
+  if (root.matches?.(INPUT_SELECTOR)) nodes.unshift(root);
 
   nodes.forEach((el) => {
-    if (INSTANCE_MAP.has(el)) return;
-    const type = el.dataset?.glgComponent || el.getAttribute?.('data-glg-component');
-    const ComponentClass = INPUT_REGISTRY[type];
-    if (!ComponentClass) return;
-    mounted.push(ComponentClass.mount(el));
+    const instance = mountInput(el);
+    if (instance) mounted.push(instance);
   });
 
   return () => {

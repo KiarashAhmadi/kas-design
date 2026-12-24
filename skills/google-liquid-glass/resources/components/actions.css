@@ -95,7 +95,8 @@
   transition: opacity var(--glg-dur-effects-fast, 138ms) var(--glg-spring-effects-fast);
 }
 
-.glg-btn > * {
+/* The ripple must stay out of flow, or every press would stretch the button to fit it */
+.glg-btn > :where(:not(.glg-ripple-wave)) {
   position: relative;
   z-index: 1;
 }
@@ -481,6 +482,17 @@
   background: var(--glg-glass-clear-bg);
   color: var(--md-sys-color-primary);
   border-color: var(--glg-glass-border-strong);
+}
+
+/* Clear FABs sit on arbitrary imagery, so their ink follows the backdrop like any clear glass */
+.glg-fab-surface[data-glg-tone='dark'] {
+  color: #f3f6fc;
+  --glg-glass-clear-bg: rgba(20, 26, 38, 0.42);
+}
+
+.glg-fab-surface[data-glg-tone='light'] {
+  color: #1f1f1f;
+  --glg-glass-clear-bg: rgba(255, 255, 255, 0.68);
 }
 
 .glg-fab-pinned {

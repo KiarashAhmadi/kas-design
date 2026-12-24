@@ -150,7 +150,7 @@ function ensureGlobalPhysicsListeners() {
       lastWheelTimestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
     };
     window.addEventListener('wheel', markScroll, { passive: true });
-    window.addEventListener('scroll', markScroll, { passive: true });
+    document.addEventListener('scroll', markScroll, { passive: true, capture: true });
   }
 }
 
@@ -351,14 +351,34 @@ export function createSpring(initial = 0, config = {}) {
 
 // ── 1. Refractive Glass Ripple ───────────────────────────────────────────────
 
+const rippleAttachments = new WeakMap(); // el -> { users, detach }
+
 /**
  * Attaches pointer-origin refractive ripple wave (DOM luminous wave + WebGL2 optical pulse).
- * Works on mouse, touch, and keyboard Enter/Space activation.
+ * Works on mouse, touch, and keyboard Enter/Space activation. Attaching twice (declarative init plus
+ * a component) shares one ripple, which detaches when its last user cleans up.
  * @param {HTMLElement} el
  * @returns {() => void} cleanup
  */
 export function attachGlassRipple(el) {
   if (!isBrowser || !el) return () => {};
+
+  const shared = rippleAttachments.get(el) || { users: 0, detach: bindRipple(el) };
+  shared.users += 1;
+  rippleAttachments.set(el, shared);
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    shared.users -= 1;
+    if (shared.users > 0) return;
+    shared.detach();
+    if (rippleAttachments.get(el) === shared) rippleAttachments.delete(el);
+  };
+}
+
+function bindRipple(el) {
 
   const spawn = (clientX, clientY) => {
     if (prefersReducedMotion() || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
@@ -380,6 +400,7 @@ export function attachGlassRipple(el) {
     const wave = document.createElement('span');
     wave.className = 'glg-ripple-wave';
     wave.setAttribute('aria-hidden', 'true');
+    wave.style.position = 'absolute'; // Inline, so app rules like `button > span` cannot pull it into the layout
     wave.style.left = `${x}px`;
     wave.style.top = `${y}px`;
     wave.style.width = `${diameter}px`;
@@ -441,6 +462,13 @@ export function attachSpecularRim(el) {
 
 // ── 3. Full Fluid Physics Attachment ─────────────────────────────────────────
 
+const fluidAttachments = new WeakMap(); // el -> detach()
+
+/** True when `el` already has a live fluid physics controller. */
+export function hasFluidPhysics(el) {
+  return fluidAttachments.has(el);
+}
+
 /**
  * Attaches fluid spring physics to a glass element:
  *  - Hover swell wobble (out-of-phase X/Y droplet bounce)
@@ -449,6 +477,8 @@ export function attachSpecularRim(el) {
  *
  * Automatically adapts to `fluid` (default), `calibrated`, and `quick` presets,
  * disables under `prefers-reduced-motion`, and returns to 0% idle RAF when settled.
+ * An element has exactly one controller: attaching again replaces the previous one, so two sets of
+ * springs never fight over the same transform and corner radius.
  *
  * @param {HTMLElement} el
  * @param {{
@@ -464,6 +494,7 @@ export function attachSpecularRim(el) {
  */
 export function attachFluidPhysics(el, opts = {}) {
   if (!isBrowser || !el) return () => {};
+  fluidAttachments.get(el)?.();
 
   const enablePull = opts.pull !== false;
   const enableSwell = opts.swell !== false;
@@ -480,6 +511,7 @@ export function attachFluidPhysics(el, opts = {}) {
   let pressed = false;
   let cachedBaseRect = null;
   let originalRadius = null;
+  let visibleRadius = 16;
   let animating = false;
 
   const getSurfaceHandle = () =>
@@ -551,18 +583,33 @@ export function attachFluidPhysics(el, opts = {}) {
     }
   };
 
+  let restoreRadiusTimer = 0;
+
+  /**
+   * Pill-to-squircle press morph. Pills are declared as 9999px, so a transition from that value
+   * looks frozen until its last instant; morph between the radii the eye can actually see instead.
+   */
   const applyRadiusMorph = (isPressed) => {
     if (!enableMorphRadius || prefersReducedMotion()) return;
+    window.clearTimeout(restoreRadiusTimer);
+    const half = Math.min(el.offsetWidth, el.offsetHeight) * 0.5 || 16;
     if (isPressed) {
       if (originalRadius === null) {
         originalRadius = el.style.borderRadius;
+        visibleRadius = Math.min(parseFloat(window.getComputedStyle(el).borderTopLeftRadius) || 16, half);
+        const transition = el.style.transition;
+        el.style.transition = 'none';
+        el.style.borderRadius = `${visibleRadius.toFixed(1)}px`;
+        void el.offsetWidth; // Commit the visible starting radius before springing away from it
+        el.style.transition = transition;
       }
-      const computed = parseFloat(window.getComputedStyle(el).borderTopLeftRadius) || 16;
-      const targetR = Math.max(8, Math.min(18, computed * 0.62));
-      el.style.borderRadius = `${targetR.toFixed(1)}px`;
+      el.style.borderRadius = `${Math.max(8, visibleRadius * 0.6).toFixed(1)}px`;
     } else if (originalRadius !== null) {
-      el.style.borderRadius = originalRadius;
-      originalRadius = null;
+      el.style.borderRadius = `${visibleRadius.toFixed(1)}px`;
+      restoreRadiusTimer = window.setTimeout(() => {
+        el.style.borderRadius = originalRadius;
+        originalRadius = null;
+      }, 520);
     }
   };
 
@@ -676,7 +723,11 @@ export function attachFluidPhysics(el, opts = {}) {
   el.addEventListener('pointerleave', onPointerLeave);
   el.addEventListener('pointercancel', onPointerLeave);
 
-  return () => {
+  let detached = false;
+  const detach = () => {
+    if (detached) return;
+    detached = true;
+    if (fluidAttachments.get(el) === detach) fluidAttachments.delete(el);
     unscheduleDriver(stepAll);
     unsubPreset();
     rippleCleanup?.();
@@ -689,10 +740,13 @@ export function attachFluidPhysics(el, opts = {}) {
     el.style.transform = '';
     el.style.willChange = '';
     if (el.dataset) delete el.dataset.glgAnimating;
+    window.clearTimeout(restoreRadiusTimer);
     if (originalRadius !== null) el.style.borderRadius = originalRadius;
     const surface = getSurfaceHandle();
     if (surface) surface.setStretch(0, 0);
   };
+  fluidAttachments.set(el, detach);
+  return detach;
 }
 
 // ── 4. Cohesion Group (< 6px Neighbor Melting & Elastic Attraction) ──────────

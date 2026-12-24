@@ -6,6 +6,11 @@
  *  - Exactly ONE shared fixed overlay <canvas> + ONE WebGL2 context across the document.
  *  - Strict 0% idle GPU / 0 idle RAF: sleeps immediately when all interactions/springs settle,
  *    waking strictly on demand (pointer, scroll, resize, mutation, theme/seed change, requestRender).
+ *  - Lenses stay glued to their elements: any scroll pane, DOM edit, transition, animation, late
+ *    image, or font that moves glass is followed until it stops, and lenses clip to scroll panes.
+ *  - Never breaks a control: surfaces the shared canvas cannot composite correctly (trapped in a low
+ *    stacking context, hidden by an opaque layer, or floating above other glass) fall back
+ *    individually to Tier 2/3 instead of losing their label or fill.
  *  - Single-pass GLSL ES 3.00 fragment shader via std140 UBO supporting up to 48 visible surfaces
  *    with viewport culling, exact rounded-box SDF, Snell refraction of live DOM backdrop texture,
  *    clean-center / vibrant-rim chromatic dispersion, Fresnel grazing speculars + pointer light,
@@ -15,6 +20,7 @@
 
 import { prefersReducedMotion, prefersReducedTransparency, onPreferenceChange, uid } from './a11y.js';
 import { getBackdropSnapshotter } from './backdrop-snapshot.js';
+import { resolveCssColor } from './css-backdrop-paint.js';
 import {
   applySvgSdfFilter,
   getCachedWebGL2Support,
@@ -30,8 +36,27 @@ const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefine
 
 const MAX_SURFACES = 48;
 const MAX_PAIRS = 16;
-// UBO layout: 6 vec4 arrays of 48 + 1 vec4 array of 16 = 304 vec4s = 1216 floats = 4864 bytes
-const UBO_FLOAT_COUNT = (MAX_SURFACES * 6 + MAX_PAIRS) * 4;
+// UBO layout: 7 vec4 arrays of 48 + 1 vec4 array of 16 = 352 vec4s = 1408 floats = 5632 bytes
+const UBO_FLOAT_COUNT = (MAX_SURFACES * 7 + MAX_PAIRS) * 4;
+const NO_CLIP = 1e5;
+
+// Default stacking of the shared canvas (`--glg-canvas-z`) and of lifted glass (`--glg-surface-z`)
+const CANVAS_Z = 1;
+const SURFACE_Z = 2;
+
+// Layout probes: frames that only compare positions, drawing nothing unless glass really moved
+const PROBE_FRAMES = 2; // after a DOM change
+const PROBE_FRAMES_MOVING = 8; // after movement was seen
+const PROBE_LIMIT_MS = 1600; // longest wait for a running transition to start moving something
+
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+const warned = new WeakSet();
+function warnOnce(el, message) {
+  if (warned.has(el)) return;
+  warned.add(el);
+  console.warn(`[Google Liquid Glass] ${message}`, el);
+}
 
 // ── GLSL ES 3.00 Shaders ─────────────────────────────────────────────────────
 
@@ -71,7 +96,8 @@ layout(std140) uniform SurfaceBlock {
   vec4 uTint[${MAX_SURFACES}];     // (r, g, b, alpha)
   vec4 uAmbient[${MAX_SURFACES}];  // (ambR, ambG, ambB, toneFlag: 0=light, 1=dark)
   vec4 uInteract[${MAX_SURFACES}]; // (stretchX, stretchY, pulseProgress, pointerMix)
-  vec4 uPulsePos[${MAX_SURFACES}]; // (pulseX, pulseY, elevationPx, variantFlag)
+  vec4 uPulsePos[${MAX_SURFACES}]; // (pulseX, pulseY, elevationPx, opacity)
+  vec4 uClip[${MAX_SURFACES}];     // (left, top, right, bottom) of the enclosing scroll panes
   vec4 uPairs[${MAX_PAIRS}];       // (idxA, idxB, smoothK, bridgeAlpha)
 };
 
@@ -108,23 +134,32 @@ vec2 cssToBackdropUv(vec2 cssPos) {
   return vec2(bx / max(1.0, uBackdropSize.x), 1.0 - (by / max(1.0, uBackdropSize.y)));
 }
 
-// Fast 9-tap Vogel disc frosted optical sample
+vec3 sampleBackdrop(vec2 uv, float lod) {
+  return textureLod(uBackdrop, clamp(uv, 0.001, 0.999), lod).rgb;
+}
+
+// Frosted optical sample: 9 Vogel disc taps over prefiltered mip levels. Each tap already averages
+// the area between its neighbors, so thin backdrop lines melt smoothly instead of ghosting.
 vec3 sampleBlurredBackdrop(vec2 uv, float blurPx) {
-  if (blurPx < 0.6) {
-    return texture(uBackdrop, clamp(uv, 0.001, 0.999)).rgb;
-  }
-  vec2 texel = blurPx / max(vec2(1.0), uBackdropSize);
-  vec3 acc = texture(uBackdrop, clamp(uv, 0.001, 0.999)).rgb * 0.22;
-  const float wRing = 0.0975;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2( 0.35,  0.00), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2(-0.35,  0.00), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2( 0.00,  0.35), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2( 0.00, -0.35), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2( 0.72,  0.52), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2(-0.72,  0.52), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2( 0.72, -0.52), 0.001, 0.999)).rgb * wRing;
-  acc += texture(uBackdrop, clamp(uv + texel * vec2(-0.72, -0.52), 0.001, 0.999)).rgb * wRing;
+  float texelsPerPx = float(textureSize(uBackdrop, 0).x) / max(1.0, uBackdropSize.x);
+  float lod = clamp(log2(max(1.0, blurPx * texelsPerPx * 0.8)), 0.0, 5.0);
+  if (blurPx < 0.6) return sampleBackdrop(uv, 0.0);
+  vec2 r = blurPx / max(vec2(1.0), uBackdropSize);
+  vec3 acc = sampleBackdrop(uv, lod) * 0.22;
+  acc += sampleBackdrop(uv + r * vec2( 0.35,  0.00), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2(-0.35,  0.00), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2( 0.00,  0.35), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2( 0.00, -0.35), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2( 0.72,  0.52), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2(-0.72,  0.52), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2( 0.72, -0.52), lod) * 0.0975;
+  acc += sampleBackdrop(uv + r * vec2(-0.72, -0.52), lod) * 0.0975;
   return acc;
+}
+
+bool outsideClip(vec2 pos, int idx) {
+  vec4 c = uClip[idx];
+  return pos.x < c.x || pos.y < c.y || pos.x > c.z || pos.y > c.w;
 }
 
 vec3 adjustSaturation(vec3 col, float sat) {
@@ -132,63 +167,15 @@ vec3 adjustSaturation(vec3 col, float sat) {
   return clamp(mix(vec3(luma), col, sat), 0.0, 1.0);
 }
 
-void main() {
-  if (uSurfaceCount <= 0) discard;
+const vec3 SHADOW_RGB = vec3(0.04, 0.07, 0.13);
 
-  // CSS pixel space: origin top-left, Y downward
-  vec2 pos = vec2(vUv.x * uViewport.x, (1.0 - vUv.y) * uViewport.y);
+float contactShadow(float d, float elevation, float toneDark) {
+  float spread = 4.5 + elevation * 1.15;
+  return exp(-(d * d) / (spread * spread * 0.55)) * mix(0.13, 0.2, toneDark) * smoothstep(14.0, 0.0, d);
+}
 
-  float dMin = 1e6;
-  int winA = -1;
-  int winB = -1;
-  float winMix = 0.0;
-  float winK = 0.0;
-
-  // 1. Evaluate individual glass surfaces with fast padded AABB culling
-  for (int i = 0; i < ${MAX_SURFACES}; i++) {
-    if (i >= uSurfaceCount) break;
-    vec4 rc = uRect[i];
-    vec2 diff = abs(pos - rc.xy);
-    if (diff.x > rc.z + 28.0 || diff.y > rc.w + 28.0) continue;
-    float d = evalSurfaceSdf(pos, i);
-    if (d < dMin) {
-      dMin = d;
-      winA = i;
-      winB = -1;
-      winMix = 0.0;
-    }
-  }
-
-  // 2. Evaluate linked smooth-min (smin) liquid droplet / neck pairs
-  for (int p = 0; p < ${MAX_PAIRS}; p++) {
-    if (p >= uPairCount) break;
-    vec4 pair = uPairs[p];
-    int ia = int(pair.x + 0.5);
-    int ib = int(pair.y + 0.5);
-    float k = pair.z * pair.w;
-    if (ia < 0 || ib < 0 || ia >= uSurfaceCount || ib >= uSurfaceCount || k < 0.5) continue;
-
-    vec4 ra = uRect[ia];
-    vec4 rb = uRect[ib];
-    float pad = k + 26.0;
-    vec2 bMin = min(ra.xy - ra.zw, rb.xy - rb.zw) - vec2(pad);
-    vec2 bMax = max(ra.xy + ra.zw, rb.xy + rb.zw) + vec2(pad);
-    if (pos.x < bMin.x || pos.x > bMax.x || pos.y < bMin.y || pos.y > bMax.y) continue;
-
-    float da = evalSurfaceSdf(pos, ia);
-    float db = evalSurfaceSdf(pos, ib);
-    vec2 sm = sminPoly(da, db, k);
-    if (sm.x < dMin) {
-      dMin = sm.x;
-      winA = ia;
-      winB = ib;
-      winMix = sm.y;
-      winK = k;
-    }
-  }
-
-  if (winA < 0 || dMin > 16.0) discard;
-
+// Shades one glass surface (or smin-bridged pair) at a pixel. Returns straight-alpha color.
+vec4 shadeGlass(vec2 pos, int winA, int winB, float winMix, float winK, float dMin, float aa) {
   // Blend surface properties cleanly across smin liquid bridges
   vec4 rc = uRect[winA];
   vec4 pr = uParams[winA];
@@ -208,6 +195,7 @@ void main() {
 
   float toneDark = amb.w;
   float elevation = max(1.0, ppos.z);
+  float opacity = ppos.w;
 
   // Soft calibrated contact + elevation drop shadow outside the glass edge
   float shadowDist = dMin;
@@ -219,14 +207,10 @@ void main() {
     }
     shadowDist = max(0.0, dSh);
   }
-  float shadowSpread = 4.5 + elevation * 1.15;
-  float shadowAlpha = exp(-(shadowDist * shadowDist) / (shadowSpread * shadowSpread * 0.55));
-  shadowAlpha *= mix(0.11, 0.28, toneDark) * smoothstep(14.0, 0.0, shadowDist);
+  float shadowAlpha = contactShadow(shadowDist, elevation, toneDark);
 
   if (dMin > 1.2) {
-    if (shadowAlpha < 0.004) discard;
-    fragColor = vec4(0.04, 0.07, 0.13, shadowAlpha);
-    return;
+    return vec4(SHADOW_RGB, shadowAlpha * opacity);
   }
 
   // 3. Compute accurate 2D SDF outward gradient (works seamlessly over smin liquid necks)
@@ -281,7 +265,8 @@ void main() {
   float rimFactor = pow(invT, 2.15);
   float dispStrength = pr.z * uGlobalOptics.y * rimFactor * 0.36;
 
-  float effBlur = pr.w * uGlobalExtra.x;
+  // Frost calms the flat center under text; the curved rim stays clear so bent lines read crisply
+  float effBlur = pr.w * uGlobalExtra.x * mix(0.4, 1.0, smoothstep(0.0, 0.85, t));
   vec2 uvG = cssToBackdropUv(pos + offsetCss);
   vec3 refrCol;
   if (dispStrength > 0.003) {
@@ -299,7 +284,7 @@ void main() {
   // 6. Ambient Neighbor Color Mirroring along the Grazing Fresnel Rim
   float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.5);
   vec2 neighborUv = cssToBackdropUv(pos + grad * 10.0);
-  vec3 neighborCol = texture(uBackdrop, clamp(neighborUv, 0.001, 0.999)).rgb;
+  vec3 neighborCol = sampleBackdrop(neighborUv, 2.0);
   vec3 mirrorCol = mix(amb.rgb, neighborCol, 0.62);
   float mirrorWeight = fresnel * uGlobalOptics.w * 0.46;
   vec3 glassCol = mix(refrCol, adjustSaturation(mirrorCol, 1.32), mirrorWeight);
@@ -337,18 +322,128 @@ void main() {
   finalCol += mix(amb.rgb, specColor, 0.45) * bottomRim * mix(0.18, 0.22, toneDark);
 
   // Subtle crisp 1px outer glass edge hairline for optical definition
-  float edgeLine = smoothstep(1.35, 0.0, abs(dMin));
+  float edgeLine = smoothstep(max(0.8, 1.35 * aa), 0.0, abs(dMin));
   vec3 hairlineCol = mix(vec3(1.0), vec3(0.78, 0.88, 1.0), toneDark);
   finalCol = mix(finalCol, hairlineCol, edgeLine * mix(0.32, 0.22, toneDark));
 
   // Anti-aliased SDF boundary coverage + seamless blend into soft contact shadow outside
-  float coverage = smoothstep(0.95, -0.65, dMin);
-  vec3 shadowRgb = vec3(0.04, 0.07, 0.13);
-  vec3 outRgb = mix(shadowRgb, clamp(finalCol, 0.0, 1.0), coverage);
-  float outAlpha = max(coverage, shadowAlpha * (1.0 - coverage));
+  float coverage = smoothstep(0.75 * aa, -0.75 * aa, dMin);
+  vec3 outRgb = mix(SHADOW_RGB, clamp(finalCol, 0.0, 1.0), coverage);
+  float outAlpha = max(coverage, shadowAlpha * (1.0 - coverage)) * opacity;
+  return vec4(outRgb, outAlpha);
+}
 
-  if (outAlpha < 0.003) discard;
-  fragColor = vec4(outRgb, outAlpha);
+const float EDGE = 0.9; // outermost distance still touched by a surface's antialiased edge
+
+void main() {
+  if (uSurfaceCount <= 0) discard;
+
+  // CSS pixel space: origin top-left, Y downward
+  vec2 pos = vec2(vUv.x * uViewport.x, (1.0 - vUv.y) * uViewport.y);
+  float aa = max(0.25, fwidth(pos.x)); // one device pixel in CSS px, for crisp edges at any DPR
+
+  float dMin = 1e6;
+  int winA = -1;
+  int winB = -1;
+  float winMix = 0.0;
+  float winK = 0.0;
+  int under = -1;         // glass directly beneath the winner (a button's card), for clean edges
+  float dUnder = 1e6;
+  float castShadow = 0.0; // contact shadow that nested glass drops onto the winner
+
+  // 1. Evaluate individual glass surfaces with fast padded AABB culling. Surfaces arrive in paint
+  //    order, so a control nested inside a glass card draws over the card instead of losing to it.
+  for (int i = 0; i < ${MAX_SURFACES}; i++) {
+    if (i >= uSurfaceCount) break;
+    vec4 rc = uRect[i];
+    vec2 diff = abs(pos - rc.xy);
+    if (diff.x > rc.z + 28.0 || diff.y > rc.w + 28.0 || outsideClip(pos, i)) continue;
+    float d = evalSurfaceSdf(pos, i);
+    if (d <= EDGE || (dMin > EDGE && d < dMin)) {
+      if (d <= EDGE && dMin <= EDGE) {
+        under = winA;
+        dUnder = dMin;
+      }
+      dMin = d;
+      winA = i;
+      winB = -1;
+      winMix = 0.0;
+      castShadow = 0.0;
+    } else if (dMin <= EDGE) {
+      castShadow = max(castShadow, contactShadow(d, max(1.0, uPulsePos[i].z), uAmbient[i].w) * uPulsePos[i].w);
+    }
+  }
+
+  // 2. Evaluate linked smooth-min (smin) liquid droplet / neck pairs. A pair the winner belongs to
+  //    comes first (the deepest one, so chained segments melt into one body); otherwise a neck may
+  //    still span open space or the glass painted beneath it.
+  int pairA = -1;
+  int pairB = -1;
+  float pairD = 1e6;
+  float pairMix = 0.0;
+  float pairK = 0.0;
+  bool pairMember = false;
+  for (int p = 0; p < ${MAX_PAIRS}; p++) {
+    if (p >= uPairCount) break;
+    vec4 pair = uPairs[p];
+    int ia = int(pair.x + 0.5);
+    int ib = int(pair.y + 0.5);
+    float k = pair.z * pair.w;
+    if (ia < 0 || ib < 0 || ia >= uSurfaceCount || ib >= uSurfaceCount || k < 0.5) continue;
+    if (outsideClip(pos, ia) && outsideClip(pos, ib)) continue;
+
+    vec4 ra = uRect[ia];
+    vec4 rb = uRect[ib];
+    float pad = k + 26.0;
+    vec2 bMin = min(ra.xy - ra.zw, rb.xy - rb.zw) - vec2(pad);
+    vec2 bMax = max(ra.xy + ra.zw, rb.xy + rb.zw) + vec2(pad);
+    if (pos.x < bMin.x || pos.x > bMax.x || pos.y < bMin.y || pos.y > bMax.y) continue;
+
+    float da = evalSurfaceSdf(pos, ia);
+    float db = evalSurfaceSdf(pos, ib);
+    vec2 sm = sminPoly(da, db, k);
+    bool member = winA == ia || winA == ib;
+    if (sm.x > EDGE ? dMin <= EDGE : !(dMin > EDGE || member || max(ia, ib) > winA)) continue;
+    if ((member && !pairMember) || (member == pairMember && sm.x < pairD)) {
+      pairA = ia;
+      pairB = ib;
+      pairD = sm.x;
+      pairMix = sm.y;
+      pairK = k;
+      pairMember = member;
+    }
+  }
+  if (pairA >= 0 && (dMin <= EDGE || pairD < dMin)) {
+    if (dMin <= EDGE && !pairMember) {
+      under = winA;
+      dUnder = dMin;
+    }
+    dMin = pairD;
+    winA = pairA;
+    winB = pairB;
+    winMix = pairMix;
+    winK = pairK;
+    castShadow = 0.0;
+  }
+
+  if (winA < 0 || dMin > 16.0) discard;
+
+  // Composite front to back: the winner, then whatever glass shows through its antialiased edge
+  vec4 acc = vec4(0.0);
+  for (int layer = 0; layer < 2; layer++) {
+    vec4 c = shadeGlass(pos, winA, winB, winMix, winK, dMin, aa);
+    if (layer == 0) c.rgb = mix(c.rgb, SHADOW_RGB, castShadow);
+    acc += vec4(c.rgb * c.a, c.a) * (1.0 - acc.a);
+    if (under < 0 || acc.a > 0.995) break;
+    winA = under;
+    winB = -1;
+    winMix = 0.0;
+    winK = 0.0;
+    dMin = dUnder;
+    under = -1;
+  }
+  if (acc.a < 0.003) discard;
+  fragColor = vec4(acc.rgb / acc.a, acc.a);
 }
 `;
 
@@ -428,30 +523,10 @@ function inferVariant(el, optsVariant) {
   return 'clear';
 }
 
-function parseRgbCss(str) {
-  if (!str) return null;
-  const m = str.match(/rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/i);
-  if (m) {
-    return [
-      parseFloat(m[1]) / 255,
-      parseFloat(m[2]) / 255,
-      parseFloat(m[3]) / 255,
-      m[4] !== undefined ? parseFloat(m[4]) : 1,
-    ];
-  }
-  const h = str.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (h) {
-    const hex = h[1].length === 3
-      ? h[1][0] + h[1][0] + h[1][1] + h[1][1] + h[1][2] + h[1][2]
-      : h[1];
-    return [
-      parseInt(hex.slice(0, 2), 16) / 255,
-      parseInt(hex.slice(2, 4), 16) / 255,
-      parseInt(hex.slice(4, 6), 16) / 255,
-      1,
-    ];
-  }
-  return null;
+/** Parses any CSS color (including oklch brand tokens) to normalized `[r, g, b, a]`. */
+function parseTint(str) {
+  const c = resolveCssColor(str);
+  return c ? [c[0] / 255, c[1] / 255, c[2] / 255, c[3]] : null;
 }
 
 function resolveTintedFill(el, cs) {
@@ -478,15 +553,137 @@ function resolveTintedFill(el, cs) {
   }
   candidates.push(cs.getPropertyValue('--md-sys-color-primary').trim());
   for (const raw of candidates) {
-    const parsed = parseRgbCss(raw);
-    if (parsed) return [parsed[0], parsed[1], parsed[2], 0.88];
+    const parsed = parseTint(raw);
+    if (parsed && parsed[3] > 0) return [parsed[0], parsed[1], parsed[2], 0.88];
   }
   return null;
 }
 
+const isDisabled = (el) => el.disabled === true || el.getAttribute('aria-disabled') === 'true';
+
 function isModalCovered(el) {
   if (!el || !el.closest) return false;
   return Boolean(el.closest('[aria-modal="true"], .glg-dialog-scrim'));
+}
+
+const isSet = (v) => Boolean(v) && v !== 'none';
+
+function createsStackingContext(el, cs) {
+  if (cs.position === 'fixed' || cs.position === 'sticky') return true;
+  if (cs.zIndex !== 'auto') {
+    if (cs.position !== 'static') return true;
+    const parent = el.parentElement ? window.getComputedStyle(el.parentElement).display : '';
+    if (/flex|grid/.test(parent)) return true;
+  }
+  if (
+    parseFloat(cs.opacity) < 1 ||
+    isSet(cs.transform) || isSet(cs.translate) || isSet(cs.rotate) || isSet(cs.scale) ||
+    isSet(cs.filter) || isSet(cs.backdropFilter) || isSet(cs.perspective) || isSet(cs.clipPath) ||
+    isSet(cs.maskImage || cs.webkitMaskImage) ||
+    cs.isolation === 'isolate' ||
+    (cs.mixBlendMode && cs.mixBlendMode !== 'normal') ||
+    /transform|opacity|filter|perspective|translate|rotate|scale|contents/.test(cs.willChange || '') ||
+    /paint|layout|strict|content/.test(cs.contain || '') ||
+    isSet(cs.viewTransitionName)
+  ) {
+    return true;
+  }
+  // An animation of opacity/transform keeps a stacking context for as long as it is in effect,
+  // including `animation-fill-mode: both` entrances that finished long ago.
+  const animations = typeof el.getAnimations === 'function' ? el.getAnimations() : [];
+  return animations.some((a) =>
+    a.effect?.getKeyframes?.().some((k) => k.opacity !== undefined || k.transform !== undefined || k.filter !== undefined)
+  );
+}
+
+const paintsOpaque = (el, cs) =>
+  /^(img|canvas|video|svg)$/i.test(el.tagName) ||
+  isSet(cs.backgroundImage) ||
+  (resolveCssColor(cs.backgroundColor)?.[3] ?? 0) > 0.5;
+
+/** True when an earlier sibling of `branch` (or something inside it) paints over the point. */
+function siblingPaintsAt(branch, x, y) {
+  const covers = (node) => {
+    const r = node.getBoundingClientRect();
+    return r.left <= x && r.right >= x && r.top <= y && r.bottom >= y;
+  };
+  for (let sib = branch.previousElementSibling; sib; sib = sib.previousElementSibling) {
+    if (!covers(sib)) continue;
+    if (paintsOpaque(sib, window.getComputedStyle(sib))) return true;
+    let budget = 40;
+    for (const node of sib.querySelectorAll('*')) {
+      if ((budget -= 1) < 0) break;
+      if (covers(node) && paintsOpaque(node, window.getComputedStyle(node))) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Decides whether the shared canvas can composite glass for `el`, which needs its label above the
+ * canvas and nothing opaque between the two.
+ *
+ *  - `trapped`: an ancestor stacking context sits at or below the canvas, so the lens would cover
+ *    the element's own label.
+ *  - `hidden`: an elevated ancestor paints an opaque layer over the canvas (e.g. a solid header).
+ *  - `elevated`: the element itself floats above other glass (fixed/sticky bars, docks, FABs), so
+ *    controls scrolling beneath must be refracted too; only backdrop-filter can sample those.
+ *  - `disabled`: Material disabled controls are matte, so their CSS state styling shows instead.
+ *
+ * @returns {{ mode: 'ok' | 'trapped' | 'hidden' | 'elevated' | 'disabled', culprit?: Element, opacity: number }}
+ */
+function inspectStacking(el, cs, variant) {
+  let opacity = 1;
+  if (isDisabled(el)) return { mode: 'disabled', opacity };
+  const z = parseInt(cs.zIndex, 10);
+  if (variant !== 'lens' && cs.position !== 'static' && z > SURFACE_Z && !el.hasAttribute('data-glg-z-lift')) {
+    return { mode: 'elevated', opacity };
+  }
+
+  const chain = [];
+  let top = null;
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const pcs = window.getComputedStyle(p);
+    chain.push([p, pcs]);
+    opacity *= parseFloat(pcs.opacity) || 0;
+    if (createsStackingContext(p, pcs)) top = { el: p, z: parseInt(pcs.zIndex, 10) || 0, depth: chain.length };
+  }
+  if (!top) return { mode: 'ok', opacity };
+  if (top.z <= CANVAS_Z) return { mode: 'trapped', culprit: top.el, opacity };
+
+  const rect = el.getBoundingClientRect();
+  const x = rect.left + rect.width * 0.5;
+  const y = rect.top + rect.height * 0.5;
+  let branch = el;
+  for (const [p, pcs] of chain.slice(0, top.depth)) {
+    // A lens-backed ancestor (e.g. a glass card around a button) is drawn by the canvas itself
+    const isLens = p.getAttribute('data-glg-webgl-active') === 'true';
+    if ((!isLens && paintsOpaque(p, pcs)) || siblingPaintsAt(branch, x, y)) {
+      return { mode: 'hidden', culprit: p, opacity };
+    }
+    branch = p;
+  }
+  return { mode: 'ok', opacity };
+}
+
+/** Ancestors whose overflow clips `el`, following the containing-block chain. */
+function clippingAncestors(el, cs) {
+  const out = [];
+  let position = cs.position;
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    if (position === 'fixed') break;
+    const pcs = window.getComputedStyle(p);
+    if (position === 'absolute' && pcs.position === 'static' && !isSet(pcs.transform)) continue;
+    if (pcs.overflowX !== 'visible' || pcs.overflowY !== 'visible') out.push(p);
+    position = pcs.position;
+  }
+  return out;
+}
+
+function describe(el) {
+  const id = el.id ? `#${el.id}` : '';
+  const cls = typeof el.className === 'string' && el.className ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+  return `<${el.tagName.toLowerCase()}${id || cls}>`;
 }
 
 function isDarkDocument() {
@@ -551,6 +748,14 @@ class OpticalEngine {
     this.lastVisibleCount = 0;
     this.uploadedBackdropVersion = -1;
 
+    this.paintOrder = null; // surfaces sorted in document order; rebuilt when the DOM changes
+    this.probeFrames = 0;
+    this.probeDeadline = 0;
+    this.stackingDirty = false;
+    this.refreshQueued = false;
+    this.animating = false; // the last frame asked for another one
+    this.lastPageScroll = { x: 0, y: 0 };
+
     this.pointer = { x: -9999, y: -9999, active: false };
     this.lastScrollOrWheelTime = -1e9;
     this.isDestroying = false;
@@ -592,7 +797,7 @@ class OpticalEngine {
       if (rec.el.style.opacity === '0') continue;
       const r = rec.el.getBoundingClientRect();
       if (r.width >= 1 && r.height >= 1) {
-        rec.lastRect = r;
+        // Leave rec.lastRect alone: tick() compares against it to notice that the app moved glass
         rects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
       }
     }
@@ -722,17 +927,48 @@ class OpticalEngine {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave, { passive: true });
     window.addEventListener('wheel', onWheel, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    // Capture phase: scroll events of inner panes do not bubble to the window
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // The app moves things too. Follow DOM edits, transitions, animations, late images, and fonts
+    // until everything is still, then go back to sleep.
+    const onLayoutMayChange = (e) => this.followLayout(!e || this.holdsGlass(e.target));
+    const layoutEvents = ['transitionrun', 'transitionstart', 'transitionend', 'animationstart', 'animationend', 'load', 'toggle'];
+    for (const type of layoutEvents) {
+      document.addEventListener(type, onLayoutMayChange, { passive: true, capture: true });
+    }
+    document.fonts?.addEventListener?.('loadingdone', onLayoutMayChange);
+    let layoutObserver = null;
+    if (typeof MutationObserver !== 'undefined') {
+      layoutObserver = new MutationObserver((records) => {
+        if (!records.some((r) => r.target !== this.canvas)) return;
+        if (records.some((r) => r.type === 'childList')) this.paintOrder = null;
+        this.followLayout(records.some((r) => r.type !== 'characterData' && this.holdsGlass(r.target)));
+      });
+      // Observe from <html> so the watch survives routers that replace <body>
+      layoutObserver.observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden', 'open', 'width', 'height', 'dir', 'disabled', 'aria-disabled'],
+      });
+    }
 
     this.cleanups.push(() => {
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      for (const type of layoutEvents) {
+        document.removeEventListener(type, onLayoutMayChange, { capture: true });
+      }
+      document.fonts?.removeEventListener?.('loadingdone', onLayoutMayChange);
+      layoutObserver?.disconnect();
     });
 
     this.syncTierState();
@@ -833,7 +1069,7 @@ class OpticalEngine {
       gl.bindTexture(gl.TEXTURE_2D, this.backdropTex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       // Seed 1×1 neutral texture until first backdrop capture uploads
@@ -848,6 +1084,7 @@ class OpticalEngine {
         gl.UNSIGNED_BYTE,
         new Uint8Array([248, 250, 253, 255])
       );
+      gl.generateMipmap(gl.TEXTURE_2D);
 
       const ownedCanvas = this.canvas;
       ownedCanvas.addEventListener('webglcontextlost', (e) => {
@@ -870,7 +1107,8 @@ class OpticalEngine {
       this.resizeCanvas();
       this.webglReady = true;
       return true;
-    } catch {
+    } catch (error) {
+      console.error('[Google Liquid Glass] The WebGL lens failed to start; using the fallback tier.', error);
       this.webglReady = false;
       return false;
     }
@@ -886,6 +1124,89 @@ class OpticalEngine {
     if (this.canvas.width !== pw || this.canvas.height !== ph) {
       this.canvas.width = pw;
       this.canvas.height = ph;
+      // Size in px, not 100vw/100vh: those differ from the visual viewport while a mobile URL bar shows
+      this.canvas.style.width = `${vw}px`;
+      this.canvas.style.height = `${vh}px`;
+    }
+  }
+
+  /** Re-attaches the canvas after a router replaced <body> (Turbo, hx-boost, Astro, …). */
+  ensureCanvasAttached() {
+    if (this.canvas && !this.canvas.isConnected && document.body) {
+      document.body.appendChild(this.canvas);
+    }
+  }
+
+  /**
+   * Checks for a few frames whether the app moved any glass, so lenses never detach from their
+   * elements. Costs a handful of layout reads and draws nothing when everything stayed put.
+   * @param {boolean} [restyled] whether stacking contexts may have changed as well
+   */
+  followLayout(restyled = false) {
+    if (this.surfaces.size === 0 || getOpticalTier() !== 'webgl2') return;
+    this.probeFrames = Math.max(this.probeFrames, PROBE_FRAMES);
+    this.probeDeadline = nowMs() + PROBE_LIMIT_MS;
+    if (restyled) this.stackingDirty = true;
+    this.scheduleTick();
+  }
+
+  /**
+   * True when `node` wraps a glass surface, so restyling it can change that surface's stacking or
+   * clipping. Surfaces restyling themselves (hover, press, ripples) cannot, and stay cheap.
+   */
+  holdsGlass(node) {
+    if (!(node instanceof Node)) return true;
+    for (const rec of this.surfaces.values()) {
+      if (rec.el !== node && node.contains(rec.el)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Looks for finite transitions and animations still running (endless spinners must not keep us
+   * awake) and whether one of them restyles glass directly, e.g. a fade or a radius morph.
+   */
+  inspectMotion() {
+    const motion = { running: false, onGlass: false };
+    if (typeof document.getAnimations !== 'function') return motion;
+    for (const a of document.getAnimations()) {
+      const effect = a.effect;
+      if (a.playState !== 'running' || !effect?.target) continue;
+      if (!Number.isFinite(Number(effect.getComputedTiming?.().endTime))) continue;
+      motion.running = true;
+      if (effect.pseudoElement) continue;
+      for (const rec of this.surfaces.values()) {
+        if (effect.target.contains(rec.el)) {
+          motion.onGlass = true;
+          return motion;
+        }
+      }
+    }
+    return motion;
+  }
+
+  /** Surfaces in document (paint) order. */
+  getPaintOrder() {
+    if (!this.paintOrder) {
+      this.paintOrder = Array.from(this.surfaces.values()).sort((a, b) => {
+        if (a.el === b.el) return 0;
+        return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+      });
+    }
+    return this.paintOrder;
+  }
+
+  /** Re-checks which surfaces the canvas can composite, switching only those that changed. */
+  refreshStacking() {
+    this.stackingDirty = false;
+    for (const rec of this.surfaces.values()) {
+      if (!rec.el?.isConnected || rec.opts.cssOnly || rec.variant === 'overlay') continue;
+      const next = inspectStacking(rec.el, window.getComputedStyle(rec.el), rec.variant);
+      rec.inheritedOpacity = next.opacity;
+      if (next.mode !== rec.stacking.mode) {
+        this.applySurfaceDomMode(rec);
+        this.dirty = true;
+      }
     }
   }
 
@@ -931,7 +1252,12 @@ class OpticalEngine {
       rec.svgCleanup = null;
     }
 
-    const canUseWebGL =
+    // Always strip our own lift attributes before measuring computed position/zIndex so
+    // repeated tier switches (e.g. Auto -> WebGL2 -> SVG -> CSS -> Auto) remain 100% idempotent.
+    el.removeAttribute('data-glg-static-lift');
+    el.removeAttribute('data-glg-z-lift');
+
+    const wantsWebGL =
       tier === 'webgl2' &&
       this.webglReady &&
       !this.contextLost &&
@@ -939,10 +1265,22 @@ class OpticalEngine {
       !rec.opts.cssOnly &&
       !isModalCovered(el);
 
-    // Always strip our own lift attributes before measuring computed position/zIndex so
-    // repeated tier switches (e.g. Auto -> WebGL2 -> SVG -> CSS -> Auto) remain 100% idempotent.
-    el.removeAttribute('data-glg-static-lift');
-    el.removeAttribute('data-glg-z-lift');
+    // Overlays keep their own backdrop-filter; every other surface needs a clear view of the canvas
+    rec.stacking =
+      wantsWebGL && rec.variant !== 'overlay' && el.isConnected
+        ? inspectStacking(el, window.getComputedStyle(el), rec.variant)
+        : { mode: 'ok', opacity: 1 };
+    rec.inheritedOpacity = rec.stacking.opacity;
+    const canUseWebGL = wantsWebGL && rec.stacking.mode === 'ok';
+    if (rec.stacking.mode === 'ok') el.removeAttribute('data-glg-fallback');
+    else el.setAttribute('data-glg-fallback', rec.stacking.mode);
+
+    if (rec.stacking.mode === 'trapped' && !this.inspectMotion().running) {
+      warnOnce(
+        rec.stacking.culprit,
+        `${describe(el)} cannot use the WebGL lens because its ancestor ${describe(rec.stacking.culprit)} creates a stacking context at or below the glass canvas, which would hide the label. Using the per-element fallback. For full optics, remove isolation / transform / opacity / filter / z-index 0-1 (or a finished "both"/"forwards" animation) from that ancestor.`
+      );
+    }
 
     if (canUseWebGL) {
       el.setAttribute('data-glg-webgl-active', 'true');
@@ -960,7 +1298,9 @@ class OpticalEngine {
       }
     } else {
       el.removeAttribute('data-glg-webgl-active');
-      if (tier === 'svg' && !prefersReducedTransparency()) {
+      // Refused by stacking: refract per element instead (lenses and disabled controls stay plain)
+      const needsLens = wantsWebGL && rec.variant !== 'lens' && rec.stacking.mode !== 'disabled';
+      if ((tier === 'svg' || needsLens) && !prefersReducedTransparency()) {
         rec.svgCleanup = applySvgSdfFilter(el, {
           mode: rec.opts.refractMode || el.getAttribute('data-glg-refract') || 'convex',
           blur: rec.opts.blur ?? VARIANT_PRESETS[rec.variant]?.blur ?? 12,
@@ -992,13 +1332,14 @@ class OpticalEngine {
       return rec.cachedStyle;
     }
     const cs = window.getComputedStyle(rec.el);
-    const hidden =
-      cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.02;
+    const ownOpacity = parseFloat(cs.opacity);
+    const hidden = cs.display === 'none' || cs.visibility === 'hidden' || ownOpacity < 0.02;
     const cssRadius = parseFloat(cs.borderTopLeftRadius);
+    const radiusIsPercent = /^[\d.]+%/.test(cs.borderTopLeftRadius);
     const preset = VARIANT_PRESETS[rec.variant] || VARIANT_PRESETS.clear;
     let tint = isDark ? preset.darkTint : preset.lightTint;
     if (rec.opts.tint) {
-      const parsed = Array.isArray(rec.opts.tint) ? rec.opts.tint : parseRgbCss(rec.opts.tint);
+      const parsed = Array.isArray(rec.opts.tint) ? rec.opts.tint : parseTint(rec.opts.tint);
       if (parsed) tint = parsed;
     } else if (rec.variant === 'tinted') {
       const resolved = resolveTintedFill(rec.el, cs);
@@ -1008,7 +1349,10 @@ class OpticalEngine {
       isDark,
       docTheme,
       hidden,
+      opacity: Number.isFinite(ownOpacity) ? ownOpacity : 1,
       cssRadius: Number.isFinite(cssRadius) ? cssRadius : NaN,
+      radiusIsPercent,
+      clipChain: rec.variant === 'overlay' ? [] : clippingAncestors(rec.el, cs),
       tint,
     };
     rec.cachedStyle = style;
@@ -1049,33 +1393,44 @@ class OpticalEngine {
       rec.el.style.setProperty('--glg-ambient-rgb', sample.ambientRgb.join(', '));
       rec.el.style.setProperty('--glg-ambient-border', sample.borderHex);
 
-      if (rec.lockedTone) {
-        rec.tone = rec.lockedTone;
-        rec.el.setAttribute('data-glg-tone', rec.lockedTone);
-      } else if (adaptive) {
-        rec.tone = sample.tone;
-        rec.el.setAttribute('data-glg-tone', sample.tone);
-      } else {
-        rec.el.removeAttribute('data-glg-tone');
-        rec.tone = isDark ? 'dark' : 'light';
-      }
+      this.applyTone(rec, rec.lockedTone || (adaptive ? sample.tone : null), isDark);
       return;
     }
 
     rec.ambientRgb = isDark ? [0.1, 0.13, 0.18] : [0.95, 0.97, 1.0];
-    if (rec.lockedTone) {
-      rec.tone = rec.lockedTone;
-      rec.el.setAttribute('data-glg-tone', rec.lockedTone);
-    } else {
-      rec.el.removeAttribute('data-glg-tone');
-      rec.tone = isDark ? 'dark' : 'light';
-    }
+    this.applyTone(rec, rec.lockedTone, isDark);
+  }
+
+  /** Sets the ink tone, touching the DOM only when it changes. `null` follows the page theme. */
+  applyTone(rec, tone, isDark) {
+    rec.tone = tone || (isDark ? 'dark' : 'light');
+    const current = rec.el.getAttribute('data-glg-tone');
+    if (tone && current !== tone) rec.el.setAttribute('data-glg-tone', tone);
+    else if (!tone && current !== null) rec.el.removeAttribute('data-glg-tone');
   }
 
   refreshAllSamples() {
     for (const rec of this.surfaces.values()) {
       this.sampleSurface(rec);
     }
+  }
+
+  /**
+   * Takes one snapshot for a whole batch of new surfaces, right after the current task and before
+   * the browser paints: glass never appears with an empty backdrop or the wrong ink, and mounting
+   * fifty controls costs one capture instead of fifty.
+   */
+  queueBackdropRefresh() {
+    if (this.refreshQueued || !isBrowser) return;
+    this.refreshQueued = true;
+    queueMicrotask(() => {
+      this.refreshQueued = false;
+      if (this.isDestroying || this.surfaces.size === 0) return;
+      const snapshotter = this.ensureSnapshotter();
+      const before = snapshotter?.version;
+      snapshotter?.capture();
+      if (!snapshotter || snapshotter.version === before) this.refreshAllSamples();
+    });
   }
 
   getSurfaceForElement(el) {
@@ -1127,6 +1482,8 @@ class OpticalEngine {
       pulseY: 0,
       lastRect: null,
       cachedStyle: null,
+      stacking: { mode: 'ok', opacity: 1 },
+      inheritedOpacity: 1,
       svgCleanup: null,
       directPairCleanup: null,
       ro: null,
@@ -1135,18 +1492,14 @@ class OpticalEngine {
 
     this.surfaces.set(id, rec);
     this.elToSurface.set(el, rec);
+    this.paintOrder = null;
 
     if (isBrowser) {
       if (!el.getAttribute('data-glg-surface') || opts.variant) {
         el.setAttribute('data-glg-surface', variant);
       }
       this.applySurfaceDomMode(rec);
-      if (getOpticalTier() === 'webgl2') {
-        const hadCapture = Boolean(this.snapshotter && this.snapshotter.version > 0);
-        this.ensureSnapshotter();
-        if (hadCapture) this.snapshotter.invalidate(false);
-      }
-      this.sampleSurface(rec);
+      this.queueBackdropRefresh();
 
       if (typeof ResizeObserver !== 'undefined') {
         rec.ro = new ResizeObserver(() => {
@@ -1173,7 +1526,8 @@ class OpticalEngine {
             rec.lockedTone = null;
           }
           this.applySurfaceDomMode(rec);
-          this.sampleSurface(rec);
+          if (this.snapshotter?.version > 0 && !this.refreshQueued) this.sampleSurface(rec);
+          else this.queueBackdropRefresh();
         }
         this.requestRender('surface-update');
       },
@@ -1240,9 +1594,11 @@ class OpticalEngine {
           el.removeAttribute('data-glg-webgl-active');
           el.removeAttribute('data-glg-static-lift');
           el.removeAttribute('data-glg-z-lift');
+          el.removeAttribute('data-glg-fallback');
         }
         this.surfaces.delete(id);
         this.elToSurface.delete(el);
+        this.paintOrder = null;
         this.requestRender('surface-destroy');
       },
     };
@@ -1314,6 +1670,8 @@ class OpticalEngine {
   }
 
   getStats() {
+    // Layout probes only compare positions; they are not rendering work
+    const rendering = this.rafId !== null && (this.dirty || this.animating);
     return {
       tier: getOpticalTier(),
       requestedTier: getRequestedOpticalTier(),
@@ -1322,8 +1680,9 @@ class OpticalEngine {
       surfaceCount: this.surfaces.size,
       visibleCount: this.lastVisibleCount,
       pairCount: this.pairs.size,
-      isIdle: this.rafId === null,
-      rafActive: this.rafId !== null,
+      fallbackCount: Array.from(this.surfaces.values()).filter((r) => !/ok|disabled/.test(r.stacking.mode)).length,
+      isIdle: !rendering,
+      rafActive: rendering,
       framesRendered: this.framesRendered,
       backdropVersion: this.snapshotter ? this.snapshotter.version : 0,
       config: this.getConfig(),
@@ -1348,9 +1707,12 @@ class OpticalEngine {
     if (!this.webglReady && !this.ensureWebGLContext()) return;
 
     this.dirty = true;
-    if (this.rafId === null) {
-      this.rafId = window.requestAnimationFrame((now) => this.tick(now));
-    }
+    this.scheduleTick();
+  }
+
+  scheduleTick() {
+    if (this.rafId !== null || !this.webglReady || this.contextLost || document.hidden) return;
+    this.rafId = window.requestAnimationFrame((now) => this.tick(now));
   }
 
   uploadBackdropIfNeeded() {
@@ -1364,6 +1726,7 @@ class OpticalEngine {
     gl.bindTexture(gl.TEXTURE_2D, this.backdropTex);
     try {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
       this.uploadedBackdropVersion = snapshotter.version;
     } catch {
       // Ignore cross-origin tainted texture upload gracefully
@@ -1393,8 +1756,9 @@ class OpticalEngine {
     const pointerLerp = 1 - Math.exp(-dt * 16);
 
     const gl = this.gl;
-    this.resizeCanvas();
-    this.uploadBackdropIfNeeded();
+    this.ensureCanvasAttached();
+    const motion = this.probeFrames > 0 || now < this.probeDeadline ? this.inspectMotion() : null;
+    if (this.stackingDirty) this.refreshStacking();
 
     const vw = Math.max(1, window.innerWidth || 1280);
     const vh = Math.max(1, window.innerHeight || 720);
@@ -1403,8 +1767,15 @@ class OpticalEngine {
     const visible = [];
     const idToSlot = new Map();
     const maxCount = Math.min(MAX_SURFACES, this.config.maxSurfaces || MAX_SURFACES);
+    const clipCache = new Map(); // scroll pane -> padding box, shared by its surfaces
+    const scrollX = window.scrollX || 0;
+    const scrollY = window.scrollY || 0;
+    const scrolledX = scrollX - this.lastPageScroll.x;
+    const scrolledY = scrollY - this.lastPageScroll.y;
+    this.lastPageScroll = { x: scrollX, y: scrollY };
+    let moved = false;
 
-    for (const rec of this.surfaces.values()) {
+    for (const rec of this.getPaintOrder()) {
       if (visible.length >= maxCount) break;
       if (!rec.el || !rec.el.isConnected) continue;
       if (rec.el.getAttribute('data-glg-webgl-active') !== 'true') continue;
@@ -1414,7 +1785,18 @@ class OpticalEngine {
       }
 
       const rect = rec.el.getBoundingClientRect();
+      const prev = rec.lastRect;
       rec.lastRect = rect;
+      if (motion?.onGlass) rec.cachedStyle = null;
+      if (prev && rec.el.dataset.glgAnimating !== 'true') {
+        // Moved relative to both the viewport and the document: the app (not page scroll) moved it
+        const dx = rect.left - prev.left;
+        const dy = rect.top - prev.top;
+        const shiftedX = Math.abs(dx) > 0.1 && Math.abs(dx + scrolledX) > 0.1;
+        const shiftedY = Math.abs(dy) > 0.1 && Math.abs(dy + scrolledY) > 0.1;
+        const resized = Math.abs(rect.width - prev.width) > 0.1 || Math.abs(rect.height - prev.height) > 0.1;
+        if (shiftedX || shiftedY || resized) moved = true;
+      }
 
       // Offscreen viewport & hidden-ancestor culling (display:none returns 0x0)
       if (
@@ -1429,7 +1811,26 @@ class OpticalEngine {
       }
 
       const style = this.readSurfaceStyle(rec);
-      if (style.hidden) continue;
+      const opacity = style.opacity * rec.inheritedOpacity;
+      if (style.hidden || opacity < 0.02) continue;
+
+      // Clip to enclosing scroll panes so glass never bleeds over the rest of the app
+      const clip = [-NO_CLIP, -NO_CLIP, NO_CLIP, NO_CLIP];
+      for (const pane of style.clipChain) {
+        let box = clipCache.get(pane);
+        if (!box) {
+          const r = pane.getBoundingClientRect();
+          const left = r.left + pane.clientLeft;
+          const top = r.top + pane.clientTop;
+          box = [left, top, left + pane.clientWidth, top + pane.clientHeight];
+          clipCache.set(pane, box);
+        }
+        clip[0] = Math.max(clip[0], box[0]);
+        clip[1] = Math.max(clip[1], box[1]);
+        clip[2] = Math.min(clip[2], box[2]);
+        clip[3] = Math.min(clip[3], box[3]);
+      }
+      if (rect.right < clip[0] || rect.left > clip[2] || rect.bottom < clip[1] || rect.top > clip[3]) continue;
 
       // Frame-rate-independent smooth damped interpolation for stretch & pointer specular mix
       const dsx = rec.stretchTargetX - rec.stretchX;
@@ -1465,10 +1866,33 @@ class OpticalEngine {
 
       const slot = visible.length;
       idToSlot.set(rec.id, slot);
-      visible.push({ rec, rect, style, pulseProgress });
+      visible.push({ rec, rect, style, pulseProgress, clip, opacity });
     }
 
     this.lastVisibleCount = visible.length;
+
+    // Follow app-driven movement to its end; what the glass covers changed along the way
+    if (moved) {
+      this.probeFrames = PROBE_FRAMES_MOVING;
+      this.probeDeadline = now + PROBE_LIMIT_MS;
+      this.snapshotter?.invalidate(false);
+    } else if (this.probeFrames > 0) {
+      this.probeFrames -= 1;
+    }
+    const probing = this.probeFrames > 0 || Boolean(motion?.running && now < this.probeDeadline);
+    this.animating = keepAwake || Boolean(motion?.onGlass);
+    const wake = this.animating || probing;
+    const rest = () => {
+      if (wake) this.scheduleTick();
+      else this.lastTickTime = 0;
+    };
+    if (!this.dirty && !moved && !keepAwake && !motion?.onGlass) {
+      rest();
+      return;
+    }
+
+    this.resizeCanvas();
+    this.uploadBackdropIfNeeded();
 
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -1477,8 +1901,8 @@ class OpticalEngine {
 
     if (visible.length === 0) {
       this.dirty = false;
-      this.lastTickTime = 0;
       this.framesRendered += 1;
+      rest();
       return;
     }
 
@@ -1490,11 +1914,12 @@ class OpticalEngine {
     const offAmbient = MAX_SURFACES * 12;
     const offInteract = MAX_SURFACES * 16;
     const offPulse = MAX_SURFACES * 20;
-    const offPairs = MAX_SURFACES * 24;
+    const offClip = MAX_SURFACES * 24;
+    const offPairs = MAX_SURFACES * 28;
     const scissorRects = [];
 
     for (let i = 0; i < visible.length; i += 1) {
-      const { rec, rect, style, pulseProgress } = visible[i];
+      const { rec, rect, style, pulseProgress, clip, opacity } = visible[i];
       const preset = VARIANT_PRESETS[rec.variant] || VARIANT_PRESETS.clear;
       const isDark = rec.tone === 'dark';
       const base = i * 4;
@@ -1506,7 +1931,9 @@ class OpticalEngine {
       const radius = Number.isFinite(rec.opts.borderRadius)
         ? rec.opts.borderRadius
         : Number.isFinite(style.cssRadius)
-          ? style.cssRadius
+          ? style.radiusIsPercent
+            ? (style.cssRadius / 100) * Math.min(rect.width, rect.height)
+            : style.cssRadius
           : Math.min(halfW, halfH);
 
       buf[offRect + base] = cx;
@@ -1539,7 +1966,12 @@ class OpticalEngine {
       buf[offPulse + base] = rec.pulseX;
       buf[offPulse + base + 1] = rec.pulseY;
       buf[offPulse + base + 2] = elevation;
-      buf[offPulse + base + 3] = rec.variant === 'tinted' ? 1.0 : 0.0;
+      buf[offPulse + base + 3] = opacity;
+
+      buf[offClip + base] = clip[0];
+      buf[offClip + base + 1] = clip[1];
+      buf[offClip + base + 2] = clip[2];
+      buf[offClip + base + 3] = clip[3];
 
       const padX = halfW * (1 + Math.max(0, rec.stretchX)) + 28;
       const padY = halfH * (1 + Math.max(0, rec.stretchY)) + 28;
@@ -1583,8 +2015,9 @@ class OpticalEngine {
     }
 
     gl.useProgram(this.program);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // The canvas starts clear and each pixel is shaded once, so write straight alpha as is.
+    // Blending against transparent black would square it, erasing shadows and fraying edges.
+    gl.disable(gl.BLEND);
 
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, buf);
@@ -1657,11 +2090,7 @@ class OpticalEngine {
     this.framesRendered += 1;
 
     // Sleep immediately at 0% idle GPU if no active animation/transition remains!
-    if (keepAwake) {
-      this.rafId = window.requestAnimationFrame((t) => this.tick(t));
-    } else {
-      this.lastTickTime = 0;
-    }
+    rest();
   }
 
   destroy() {

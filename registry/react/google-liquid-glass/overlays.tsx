@@ -1064,7 +1064,7 @@ export function GlassAccordion({
   const expandedKey = expanded ? expanded.join('|') : null;
   React.useEffect(() => {
     if (!expanded || !instanceRef.current) return;
-    const current = new Set(instanceRef.current.getExpanded());
+    const current = new Set<string>(instanceRef.current.getExpanded());
     const target = new Set(expanded);
     for (const id of target) {
       if (!current.has(id)) instanceRef.current.expand(id);

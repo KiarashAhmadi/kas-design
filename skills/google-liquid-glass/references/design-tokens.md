@@ -82,7 +82,7 @@ const { palette, cleanup } = applyDynamicSeed(GOOGLE_SEED_PRESETS.geminiViolet);
 console.log(contrastRatio(palette.light.onPrimary, palette.light.primary)); // >= 4.65
 ```
 
-In React 19, pass `seedColor` to `<GlassProvider seedColor="#6555EB">` or switch dynamically via `useDynamicColor()`.
+To set the seed at startup, pass `mountGlass(document, { seed: '#6555EB' })`.
 
 ---
 
@@ -206,7 +206,7 @@ The shared optical runtime manages rendering quality automatically via `<html da
 
 ## 6. Motion Physics — Fluid by Default + Dual-Family Springs
 
-Google Liquid Glass ships **Full Fluid Physics by Default** (`data-glg-preset="fluid"`) with opt-in `calibrated` and `quick` presets controlled via `setMotionPreset('fluid' | 'calibrated' | 'quick')` (or `<GlassProvider preset="...">`).
+Google Liquid Glass ships **Full Fluid Physics by Default** (`data-glg-preset="fluid"`) with opt-in `calibrated` and `quick` presets controlled via `setMotionPreset('fluid' | 'calibrated' | 'quick')` or `mountGlass(document, { preset })`.
 
 ### JS Spring Solver Presets (`SPRING_PRESETS` in `core/physics.js`)
 

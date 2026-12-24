@@ -41,7 +41,7 @@ const REACT_ROOT = path.join(REGISTRY_ROOT, 'react', 'google-liquid-glass');
 const REGISTRY_ITEMS_ROOT = path.join(REGISTRY_ROOT, 'r');
 const SCRIPTS_ROOT = path.join(REPO_ROOT, 'scripts');
 
-const REGISTRY_BASE_URL = 'https://kiarashahmadi.github.io/kas-design/r/';
+const REGISTRY_BASE_URL = 'https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/';
 
 const EXPECTED_BUNDLES = ['core', 'tokens', 'actions', 'inputs', 'overlays', 'all'];
 const EXPECTED_COMPONENT_SLUGS = [
@@ -120,6 +120,10 @@ const EXPECTED_CORE_EXPORTS = [
   'attachSpecularRim',
   'attachTravellingLens',
   'initGoogleLiquidGlass',
+  'configureGlass',
+  'createGlassScope',
+  'hasFluidPhysics',
+  'resolveCssColor',
 ];
 
 // ── Utilities ────────────────────────────────────────────────────────────────
@@ -673,6 +677,9 @@ function verifyJsSyntax() {
     path.join(CORE_ROOT, 'index.js'),
     path.join(CORE_ROOT, 'webgl-engine.js'),
     path.join(CORE_ROOT, 'backdrop-snapshot.js'),
+    path.join(CORE_ROOT, 'css-backdrop-paint.js'),
+    path.join(SKILL_ROOT, 'scripts', 'audit-glass.mjs'),
+    path.join(SKILL_ROOT, 'scripts', 'lib', 'browser.mjs'),
     path.join(CORE_ROOT, 'svg-sdf-fallback.js'),
     path.join(CORE_ROOT, 'physics.js'),
     path.join(CORE_ROOT, 'dynamic-color.js'),
@@ -846,7 +853,7 @@ async function verifyLiveEsmExports() {
   let symbols = [];
 
   if (compMod) {
-    for (const fn of ['initAllComponents', 'initActions', 'initInputs', 'initOverlays', 'COMPONENT_VERBS']) {
+    for (const fn of ['mountGlass', 'getGlassInstance', 'initAllComponents', 'initActions', 'initInputs', 'initOverlays', 'COMPONENT_VERBS']) {
       if (!(fn in compMod)) {
         errors.push(`Missing export '${fn}' in components/index.js`);
       }
@@ -1242,6 +1249,8 @@ function verifyShadcnRegistry() {
       }
       if (!f || typeof f.content !== 'string' || f.content.trim().length === 0) {
         errors.push(`${rel(itemPath)} file '${f?.path || '(unknown)'}' has empty content`);
+      } else if (existsFile(path.join(REPO_ROOT, f.path)) && readText(path.join(REPO_ROOT, f.path)) !== f.content) {
+        errors.push(`${rel(itemPath)} embeds an outdated ${f.path}; run node scripts/build-artifacts.mjs`);
       }
     }
 
@@ -1406,6 +1415,51 @@ function verifyShowcase(verbs, symbols) {
     'Showcase 22-Verb Coverage & 0% Idle RAF',
     errors.length === 0,
     `${matchedVerbs}/22 verbs, ${matchedSymbols}/${symbols.length} symbols`,
+    errors
+  );
+}
+
+// ── Check 4G: Stack Neutrality & Quality Gate ────────────────────────────────
+
+function verifyNeutralityAndGate() {
+  const errors = [];
+  const docs = {
+    'SKILL.md': path.join(SKILL_ROOT, 'SKILL.md'),
+    'references/glass-quality.md': path.join(REFERENCES_ROOT, 'glass-quality.md'),
+    'references/stack-integration.md': path.join(REFERENCES_ROOT, 'stack-integration.md'),
+    'references/components.md': path.join(REFERENCES_ROOT, 'components.md'),
+    'README.md': path.join(REPO_ROOT, 'README.md'),
+    'llms.txt': path.join(REPO_ROOT, 'llms.txt'),
+  };
+  const stacks = 'react|next\\.js|vue|nuxt|svelte|angular|solid-?js|astro|vanilla|tailwind|shadcn|typescript|vite';
+  const steering = [
+    new RegExp(`\\b(?:${stacks})\\b[^\\n.]{0,60}\\b(?:recommended|preferred|by default|first choice)\\b`, 'i'),
+    new RegExp(`\\b(?:recommended|preferred|prefer|default to)\\b[^\\n.]{0,40}\\b(?:${stacks})\\b`, 'i'),
+  ];
+  for (const [name, file] of Object.entries(docs)) {
+    if (!existsFile(file)) {
+      errors.push(`Missing ${name}`);
+      continue;
+    }
+    const text = readText(file);
+    for (const re of steering) {
+      const m = re.exec(text);
+      if (m) errors.push(`${name} steers agents toward one stack: "${m[0].trim()}"`);
+    }
+  }
+  if (existsFile(docs['SKILL.md'])) {
+    const skill = readText(docs['SKILL.md']);
+    const named = skill.replace(/^- Optional typed wrappers.*$/m, '').match(new RegExp(`\\b(?:${stacks})\\b`, 'i'));
+    if (named) errors.push(`SKILL.md names a specific stack ("${named[0]}"); keep stack details in references/stack-integration.md`);
+    for (const needle of ['scripts/audit-glass.mjs', 'mountGlass', 'references/glass-quality.md', 'references/stack-integration.md']) {
+      if (!skill.includes(needle)) errors.push(`SKILL.md no longer mentions ${needle}`);
+    }
+  }
+  record(
+    'neutral-gate',
+    'Stack Neutrality & Quality Gate',
+    errors.length === 0,
+    `${Object.keys(docs).length} docs free of stack steering, audit required`,
     errors
   );
 }
@@ -1674,6 +1728,7 @@ async function main() {
   verifyShadcnRegistry();
   verifyLlmsTxt(verbs, symbols);
   verifyShowcase(verbs, symbols);
+  verifyNeutralityAndGate();
   verifyCssAndSvg();
   verifyWcagContrast(coreMod);
 

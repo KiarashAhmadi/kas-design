@@ -1,14 +1,19 @@
 /**
  * Google Liquid Glass — Complete 22-Verb Component Kit Barrel
  *
+ * `mountGlass()` is the single entry point for every stack: plain HTML, any JavaScript framework, or
+ * any server-side language. It needs nothing but the DOM.
+ *
  * Re-exports all framework-agnostic vanilla components from:
  *  - ./actions.js  (8 verbs, 10 classes + initActions)
  *  - ./inputs.js   (6 verbs, 7 classes + initInputs)
  *  - ./overlays.js (8 verbs, 9 classes + sweepPage + initOverlays)
  *
- * Plus `initAllComponents(root = document)` and the canonical `COMPONENT_VERBS`
- * 22-verb metadata registry.
+ * Plus `initAllComponents(root = document)` for one-shot mounting and the canonical
+ * `COMPONENT_VERBS` 22-verb metadata registry.
  */
+
+import { GLASS_BINDING_SELECTOR, configureGlass, createGlassScope } from '../core/index.js';
 
 import {
   GlassButton,
@@ -21,7 +26,9 @@ import {
   GlassSlideToConfirm,
   GlassCard,
   TonalCard,
+  getActionInstance,
   initActions,
+  mountAction,
 } from './actions.js';
 
 import {
@@ -32,7 +39,9 @@ import {
   GlassInput,
   GlassSearch,
   GlassDateReel,
+  getInputInstance,
   initInputs,
+  mountInput,
 } from './inputs.js';
 
 import {
@@ -46,7 +55,10 @@ import {
   GlassToaster,
   GlassCarousel,
   sweepPage,
+  getOverlayInstance,
   initOverlays,
+  mountOverlay,
+  unmountOverlay,
 } from './overlays.js';
 
 export {
@@ -276,7 +288,83 @@ export const COMPONENT_VERBS = Object.freeze([
 ]);
 
 /**
- * Auto-mounts all declarative Actions, Inputs, and Overlays components under `root`.
+ * Returns the component instance mounted on a `[data-glg-component]` element, for imperative calls
+ * such as `getGlassInstance(el).setValue(40)`. Returns null before the element is mounted.
+ * @param {HTMLElement} el
+ */
+export function getGlassInstance(el) {
+  return getActionInstance(el) || getInputInstance(el) || getOverlayInstance(el);
+}
+
+/**
+ * Starts Google Liquid Glass for a whole page or app, in any stack.
+ *
+ * Configures the optical engine, binds glass surfaces and fluid physics, mounts every
+ * `[data-glg-component]`, and keeps doing so for DOM that appears later — conditional blocks, lists,
+ * route changes, and server-driven swaps (HTMX, Turbo, LiveView, Livewire) — tearing each element
+ * down when it leaves. Call it once, in the browser, after the first render or hydration.
+ *
+ * @param {Document | HTMLElement} [root=document]
+ * @param {Parameters<typeof import('../core/index.js').initGoogleLiquidGlass>[1]} [opts]
+ * @returns {() => void} unmount
+ */
+export function mountGlass(root = typeof document !== 'undefined' ? document : null, opts = {}) {
+  if (!root || typeof root.querySelectorAll !== 'function') return () => {};
+  const stopConfig = configureGlass(opts);
+  const scope = createGlassScope(opts);
+  const relevant = `[data-glg-component], ${GLASS_BINDING_SELECTOR}`;
+
+  const mount = (node) => {
+    scope.bind(node);
+    const elements = Array.from(node.querySelectorAll('[data-glg-component]'));
+    if (node.matches?.('[data-glg-component]')) elements.unshift(node);
+    for (const el of elements) {
+      const overlay = mountOverlay(el);
+      if (overlay) {
+        scope.own(el, () => unmountOverlay(el, overlay));
+        continue;
+      }
+      const instance = mountAction(el) || mountInput(el);
+      if (instance) scope.own(el, () => instance.destroy());
+    }
+  };
+  mount(root);
+
+  let observer = null;
+  if (typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver((records) => {
+      const added = new Set();
+      let removed = false;
+      for (const record of records) {
+        removed = removed || record.removedNodes.length > 0;
+        for (const node of record.addedNodes) if (node.nodeType === 1) added.add(node);
+      }
+      if (removed) scope.prune();
+      let mounted = false;
+      for (const node of added) {
+        if (!node.isConnected || !(node.matches(relevant) || node.querySelector(relevant))) continue;
+        mount(node);
+        mounted = true;
+      }
+      // Skip records for DOM the components themselves just built
+      if (mounted) observer.takeRecords();
+    });
+    // Watch <html> rather than <body> so the app survives routers that replace <body>
+    observer.observe(root.documentElement || root, { childList: true, subtree: true });
+  }
+
+  let stopped = false;
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    observer?.disconnect();
+    scope.destroy();
+    stopConfig();
+  };
+}
+
+/**
+ * Auto-mounts all declarative Actions, Inputs, and Overlays components currently under `root`.
  * Returns a single teardown `cleanup()` function safe for SPA unmount and React StrictMode.
  */
 export function initAllComponents(root = typeof document !== 'undefined' ? document : null) {

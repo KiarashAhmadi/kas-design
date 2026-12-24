@@ -60,7 +60,7 @@ import {
   sweepPage,
 } from '../resources/components/index.js';
 
-const REGISTRY_BASE = 'https://kiarashahmadi.github.io/kas-design/r';
+const REGISTRY_BASE = 'https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r';
 
 const DEFAULT_OPTICS = Object.freeze({
   refraction: 1.0,
@@ -548,19 +548,18 @@ document.getElementById('heroRefractBtn').addEventListener('click', () => {
   });
 });
 
+const QUICK_START = `<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />
+<script type="module">
+  import { mountGlass } from '/google-liquid-glass/components/index.js';
+  mountGlass();
+</script>`;
+
 document.getElementById('copyInstallAllBtn').addEventListener('click', () => {
-  void copyText(`npx shadcn@latest add ${REGISTRY_BASE}/all.json`, 'shadcn CLI install command');
+  void copyText(QUICK_START, 'Quick start for any stack');
 });
 
 document.getElementById('copyVanillaImportBtn').addEventListener('click', () => {
-  const snippet = `<link rel="stylesheet" href="./resources/components/components.css" />
-<script type="module">
-  import { initGoogleLiquidGlass } from './resources/core/index.js';
-  import { initAllComponents } from './resources/components/index.js';
-  initGoogleLiquidGlass();
-  initAllComponents();
-</script>`;
-  void copyText(snippet, 'Vanilla ESM quickstart');
+  void copyText(`npx shadcn@latest add ${REGISTRY_BASE}/all.json`, 'Optional React adapter command');
 });
 
 // ============================================================================
@@ -790,24 +789,27 @@ const teleRaf = document.getElementById('teleRaf');
 const telemetryPillDot = document.getElementById('telemetryPillDot');
 const telemetryPillText = document.getElementById('telemetryPillText');
 
+// Writes only what changed: DOM edits near glass make the engine re-check what it refracts
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function updateTelemetryUI() {
   const stats = getEngineStats();
   const displayTier = simulatedReducedTransparency ? 'solid (sim)' : stats.tier;
   const rafActive = Boolean(stats.rafActive) && !simulatedReducedTransparency;
+  const rafLabel = rafActive ? 'RAF: ACTIVE' : 'RAF: IDLE (0% GPU)';
 
-  teleTier.textContent = displayTier.toUpperCase();
-  teleContexts.textContent = String(stats.contextCount);
-  teleSurfaces.textContent = `${stats.surfaceCount} (${stats.visibleCount})`;
-  telePairs.textContent = String(stats.pairCount);
-  teleFrames.textContent = String(stats.framesRendered);
-
-  teleRaf.textContent = rafActive ? 'RAF: ACTIVE' : 'RAF: IDLE (0% GPU)';
+  setText(teleTier, displayTier.toUpperCase());
+  setText(teleContexts, String(stats.contextCount));
+  setText(teleSurfaces, `${stats.surfaceCount} (${stats.visibleCount})`);
+  setText(telePairs, String(stats.pairCount));
+  setText(teleFrames, String(stats.framesRendered));
+  setText(teleRaf, rafLabel);
   teleRaf.dataset.state = rafActive ? 'active' : 'idle';
 
   telemetryPillDot.dataset.active = String(rafActive);
-  telemetryPillText.textContent = `${displayTier.toUpperCase()} · ${stats.surfaceCount} surf · ${
-    rafActive ? 'RAF: ACTIVE' : 'RAF: IDLE (0% GPU)'
-  }`;
+  setText(telemetryPillText, `${displayTier.toUpperCase()} · ${stats.surfaceCount} surf · ${rafLabel}`);
 }
 
 onOpticalTierChange(() => updateTelemetryUI());
@@ -1757,8 +1759,8 @@ const carouselSlides = [
   {
     badge: 'Zero External Deps',
     gradient: 'linear-gradient(135deg, #6555eb 0%, #a855f7 55%, #0b57d0 100%)',
-    title: 'Vanilla ES + React 19 + shadcn CLI',
-    subtitle: 'Install verbatim across any stack — zero Radix, zero Framer Motion, zero bundler required.',
+    title: 'Any language, any framework',
+    subtitle: 'Plain browser JavaScript and CSS. No packages, no bundler, and identical glass everywhere.',
   },
 ].map((s) => {
   const wrap = document.createElement('div');
@@ -2152,9 +2154,9 @@ for (const entry of COMPONENT_VERBS) {
   pre.textContent = snippets.html;
 
   const tabSpecs = [
-    { key: 'html', label: 'HTML (Vanilla)' },
-    { key: 'react', label: 'React 19' },
-    { key: 'cli', label: 'shadcn CLI' },
+    { key: 'html', label: 'Any stack' },
+    { key: 'react', label: 'React adapter' },
+    { key: 'cli', label: 'Adapter install' },
   ];
 
   const tabBtns = tabSpecs.map((spec) => {
@@ -2178,7 +2180,7 @@ for (const entry of COMPONENT_VERBS) {
   copyBtn.className = 'glg-btn glg-btn-tonal glg-btn-sm';
   copyBtn.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true">content_copy</span><span>Copy</span>`;
   copyBtn.addEventListener('click', () => {
-    const labelMap = { html: 'HTML', react: 'React 19', cli: 'shadcn CLI' };
+    const labelMap = { html: 'HTML', react: 'React adapter', cli: 'adapter install' };
     void copyText(snippets[activeLang], `${entry.components[0]} ${labelMap[activeLang]} snippet`);
   });
 

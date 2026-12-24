@@ -1918,6 +1918,7 @@ export class GlassPopover {
       liquidNeck: this.opts.liquidNeck,
       restoreFocus: true,
       onOpen: () => {
+        this._relay('glg:open');
         if (this.opts.trapFocus) {
           this._focusTrap = safeCreateFocusTrap(this.surface, {
             returnFocus: false,
@@ -1932,7 +1933,8 @@ export class GlassPopover {
           });
         }
       },
-      onClose: () => {
+      onClose: (_, reason) => {
+        this._relay('glg:close', { reason });
         if (this._focusTrap) {
           this._focusTrap.deactivate();
           this._focusTrap = null;
@@ -1996,6 +1998,11 @@ export class GlassPopover {
       applySlotContent(footer, this.opts.footer);
       this.surface.appendChild(footer);
     }
+  }
+
+  /** The open panel lives in <body>, so its events never bubble to the host; repeat them there. */
+  _relay(name, detail = {}) {
+    if (!this.el.contains(this.surface)) emitEvent(this.el, name, { popover: this, ...detail });
   }
 
   open() {
@@ -4277,7 +4284,47 @@ const OVERLAY_REGISTRY = {
   carousel: GlassCarousel,
 };
 
+const OVERLAY_SELECTOR = Object.keys(OVERLAY_REGISTRY)
+  .map((key) => `[data-glg-component="${key}"]`)
+  .join(',');
+
 const MOUNTED_INSTANCES = new WeakMap();
+
+/** Returns the overlay component mounted declaratively on `el`, if any. */
+export function getOverlayInstance(el) {
+  return (el && MOUNTED_INSTANCES.get(el)) || null;
+}
+
+/** Mounts the overlay component declared by `data-glg-component` on `el`, or returns null. */
+export function mountOverlay(el) {
+  const Ctor = OVERLAY_REGISTRY[el?.dataset?.glgComponent];
+  if (!Ctor || !isBrowser() || MOUNTED_INSTANCES.has(el)) return null;
+
+  const opts = {};
+  if (el.dataset.glgPlacement) opts.placement = el.dataset.glgPlacement;
+  if (el.dataset.glgLiquidNeck != null) opts.liquidNeck = el.dataset.glgLiquidNeck !== 'false';
+  if (el.dataset.glgMultiple != null) opts.multiple = el.dataset.glgMultiple === 'true';
+  if (el.dataset.glgPosition) opts.position = el.dataset.glgPosition;
+  if (el.dataset.glgTone) opts.tone = el.dataset.glgTone;
+  if (el.dataset.glgLoop != null) opts.loop = el.dataset.glgLoop === 'true';
+  if (el.dataset.glgMode) opts.mode = el.dataset.glgMode;
+  if (el.dataset.glgDestructive != null) opts.destructive = el.dataset.glgDestructive === 'true';
+
+  try {
+    const instance = Ctor.mount(el, opts);
+    MOUNTED_INSTANCES.set(el, instance);
+    return instance;
+  } catch (error) {
+    console.warn(`[Google Liquid Glass] Could not mount "${el.dataset.glgComponent}":`, el, error);
+    return null;
+  }
+}
+
+/** Destroys an overlay mounted by `mountOverlay` and frees its element for a later mount. */
+export function unmountOverlay(el, instance) {
+  safeCleanup(instance);
+  if (MOUNTED_INSTANCES.get(el) === instance) MOUNTED_INSTANCES.delete(el);
+}
 
 /**
  * Auto-mounts declarative `[data-glg-component="select|dropdown-menu|popover|menu|dialog|accordion|toaster|carousel"]`
@@ -4285,38 +4332,13 @@ const MOUNTED_INSTANCES = new WeakMap();
  */
 export function initOverlays(root = isBrowser() ? document : null) {
   if (!root || !isBrowser()) return () => {};
-  const instances = [];
+  const elements = Array.from(root.querySelectorAll(OVERLAY_SELECTOR));
+  if (root.matches?.(OVERLAY_SELECTOR)) elements.unshift(root);
 
-  const selector = Object.keys(OVERLAY_REGISTRY)
-    .map((key) => `[data-glg-component="${key}"]`)
-    .join(',');
-
-  const elements = Array.from(root.querySelectorAll(selector));
-  elements.forEach((el) => {
-    if (MOUNTED_INSTANCES.has(el)) return;
-    const type = el.dataset.glgComponent;
-    const Ctor = OVERLAY_REGISTRY[type];
-    if (!Ctor) return;
-
-    const opts = {};
-    if (el.dataset.glgPlacement) opts.placement = el.dataset.glgPlacement;
-    if (el.dataset.glgLiquidNeck != null) opts.liquidNeck = el.dataset.glgLiquidNeck !== 'false';
-    if (el.dataset.glgMultiple != null) opts.multiple = el.dataset.glgMultiple === 'true';
-    if (el.dataset.glgPosition) opts.position = el.dataset.glgPosition;
-    if (el.dataset.glgTone) opts.tone = el.dataset.glgTone;
-    if (el.dataset.glgLoop != null) opts.loop = el.dataset.glgLoop === 'true';
-    if (el.dataset.glgMode) opts.mode = el.dataset.glgMode;
-    if (el.dataset.glgDestructive != null) opts.destructive = el.dataset.glgDestructive === 'true';
-
-    const instance = Ctor.mount(el, opts);
-    MOUNTED_INSTANCES.set(el, instance);
-    instances.push({ el, instance });
-  });
-
-  return () => {
-    instances.forEach(({ el, instance }) => {
-      safeCleanup(instance);
-      MOUNTED_INSTANCES.delete(el);
-    });
-  };
+  const mounted = [];
+  for (const el of elements) {
+    const instance = mountOverlay(el);
+    if (instance) mounted.push([el, instance]);
+  }
+  return () => mounted.splice(0).forEach(([el, instance]) => unmountOverlay(el, instance));
 }

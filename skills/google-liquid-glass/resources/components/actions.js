@@ -3143,9 +3143,29 @@ const COMPONENT_REGISTRY = {
   'tonal-card': TonalCard,
 };
 
+/** Returns the action component mounted on `el`, if any. */
+export function getActionInstance(el) {
+  const ComponentClass = COMPONENT_REGISTRY[el?.dataset?.glgComponent];
+  return ComponentClass ? getRegisteredInstance(el, ComponentClass) : null;
+}
+
+/** Mounts the action component declared by `data-glg-component` on `el`, or returns null. */
+export function mountAction(el) {
+  const ComponentClass = COMPONENT_REGISTRY[el?.dataset?.glgComponent];
+  if (!ComponentClass || getRegisteredInstance(el, ComponentClass)) return null;
+  try {
+    return ComponentClass.mount(el);
+  } catch (error) {
+    // Isolate per-element errors so one malformed element never breaks the page
+    console.warn(`[Google Liquid Glass] Could not mount "${el.dataset.glgComponent}":`, el, error);
+    return null;
+  }
+}
+
 /**
  * Auto-mounts declarative `[data-glg-component="..."]` action & navigation components
- * within `root` and returns a single idempotent `cleanup()` teardown function.
+ * within `root` and returns a single idempotent `cleanup()` teardown function. Components that are
+ * already mounted are left alone and stay owned by whoever mounted them.
  *
  * @param {Document|HTMLElement} [root=document]
  * @returns {() => void}
@@ -3162,15 +3182,8 @@ export function initActions(root = typeof document !== 'undefined' ? document : 
   root.querySelectorAll('[data-glg-component]').forEach((el) => candidates.push(el));
 
   for (const el of candidates) {
-    const type = el.dataset?.glgComponent;
-    const ComponentClass = COMPONENT_REGISTRY[type];
-    if (!ComponentClass) continue;
-    try {
-      const instance = ComponentClass.mount(el);
-      if (instance) mounted.push(instance);
-    } catch {
-      // Isolate per-element errors so one malformed element never breaks the page
-    }
+    const instance = mountAction(el);
+    if (instance) mounted.push(instance);
   }
 
   let cleaned = false;

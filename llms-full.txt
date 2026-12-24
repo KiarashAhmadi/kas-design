@@ -1,7 +1,7 @@
 # Google Liquid Glass (`kas-design`) — Complete Agent Compendium (`llms-full.txt`)
 
 > Source Repository: https://github.com/KiarashAhmadi/kas-design
-> Registry Base URL: https://kiarashahmadi.github.io/kas-design/r/<item>.json
+> Registry Base URL: https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/<item>.json
 > Total Registry Items: 31 (6 bundles + 25 component slugs covering all 22 canonical verbs)
 
 ---
@@ -11,17 +11,19 @@
 1. Canonical 22-Verb Component Matrix (`COMPONENT_VERBS`)
 2. Dynamic Color Seed Presets (`GOOGLE_SEED_PRESETS`)
 3. Skill Runbook (`SKILL.md`)
-4. Design Tokens & Tiered Optical Engine (`references/design-tokens.md`)
-5. Complete 22-Verb Component Cookbook (`references/components.md`)
-6. Google Workspace Layout Patterns (`references/layout-patterns.md`)
-7. React 19 + Tailwind v4 Barrel Exports (`registry/react/google-liquid-glass/index.ts`)
-8. Complete shadcn Registry Catalog (`registry/r/*.json`)
+4. Glass Quality Bar (`references/glass-quality.md`)
+5. Stack Integration (`references/stack-integration.md`)
+6. Design Tokens & Tiered Optical Engine (`references/design-tokens.md`)
+7. Complete 22-Verb Component Cookbook (`references/components.md`)
+8. Google Workspace Layout Patterns (`references/layout-patterns.md`)
+9. Optional React Adapter Exports (`registry/react/google-liquid-glass/index.ts`)
+10. Complete shadcn Registry Catalog (`registry/r/*.json`)
 
 ---
 
 ## 1. Canonical 22-Verb Component Matrix (`COMPONENT_VERBS`)
 
-| # | Verb | Category | Component(s) | shadcn Slug(s) | Material Role |
+| # | Verb | Category | Component(s) | Slug(s) | Material Role |
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | 1 | **Press** | actions | `GlassButton` | `glass-button` | Clear / Tinted Optical Glass or M3 Tonal |
 | 2 | **Create** | actions | `GlassFAB` | `glass-fab` | Tinted Primary Container Glass |
@@ -61,17 +63,66 @@
 
 ## 3. Skill Runbook (`skills/google-liquid-glass/SKILL.md`)
 
-# Google Liquid Glass — Frontend Design Skill
+# Google Liquid Glass
 
-A framework-agnostic frontend design system combining **true optical WebGL2 Liquid Glass** and **full fluid spring physics** with **Google's Material 3 Expressive** identity.
+Real optical glass and fluid spring physics with Google's Material 3 Expressive identity, for any web stack.
 
-> **Core Aesthetic Thesis:** *Tonal surfaces structure the workspace; true optical Liquid Glass elevates interactive controls, travelling lenses, and floating overlays.* Warm, physical, responsive, and WCAG AA legible — real Snell refraction at the rim, razor-sharp typography in the center, zero glass-on-glass noise, and zero idle GPU burn.
+> **Core idea:** Tonal surfaces structure the workspace; optical glass lifts the few things people touch. Warm, physical, readable, and at rest when nobody is touching it.
 
-> **Golden Workflow Rule — Install or Copy Verbatim:** **NEVER** re-implement GLSL shaders, SVG displacement filters, spring solvers, ARIA focus traps, or glass CSS from prose. Always install the shadcn registry items (React 19 + Tailwind v4) or copy `resources/` verbatim (Vanilla / Vue / Svelte / Angular) and compose the shipped 22-verb components.
+Two rules outrank everything below:
+
+1. **The stack is your decision.** This skill has no default, preferred, or recommended language or framework. The glass is identical in all of them.
+2. **The glass is not negotiable.** Every result uses the shipped engine, unmodified, and passes the quality audit. A CSS blur that resembles glass is a failed result, however quick it was.
 
 ---
 
-## 1. Five Non-Negotiable Design Rules
+## 1. Choose the stack
+
+**Existing project:** use its language, framework, and conventions. Do not add or migrate to another one.
+
+**New project:** if the user named a stack, use it. Otherwise choose from the product's needs, before thinking about glass:
+
+- What does it do: mostly content, a form or two, a highly interactive tool, offline use, a desktop shell?
+- Where do its data and logic live, and which language suits that work?
+- How will it be deployed, and who will maintain it?
+- What is the least machinery that serves those answers well? A single HTML file and a full application framework are both legitimate.
+
+State your choice and the reason in one or two sentences. Reasons that do not count: the order of examples in these docs, the existence of an adapter, or habit.
+
+The only limit is that the interface must render in a browser or webview. For native toolkits such as SwiftUI, Jetpack Compose, or Flutter's canvas, tell the user this skill does not apply.
+
+---
+
+## 2. Build it
+
+1. **Read [references/glass-quality.md](./references/glass-quality.md)** for the quality bar, backdrop recipes, and banned shortcuts.
+2. **Install the engine** by copying `resources/` unmodified into a folder the project serves or bundles.
+3. **Load the stylesheet and start it once,** in the browser, after the first render:
+
+```html
+<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />
+<script type="module">
+  import { mountGlass } from '/google-liquid-glass/components/index.js';
+  mountGlass();
+</script>
+```
+
+4. **Write HTML.** An element with `data-glg-component` becomes that component, including elements rendered later by a framework, a router, or a server. Markup is in [references/components.md](./references/components.md).
+
+[references/stack-integration.md](./references/stack-integration.md) shows where these lines go in each stack, plus events, state, and hydration. Load the fonts from [references/design-tokens.md](./references/design-tokens.md#4-typography--icons).
+
+**Never** write your own shaders, displacement filters, `backdrop-filter`, springs, or focus traps, and never edit the copied engine. Customize through tokens, `seed`, `preset`, and component options.
+
+### Lay out the screen
+
+Read [references/layout-patterns.md](./references/layout-patterns.md) before laying out multi-panel screens:
+- Use the **Google Workspace Adaptive Shell**: `80px` desktop Navigation Rail (collapsible to `256px` drawer; Floating Glass Bottom Pill Dock below `768px`), `64px` sticky glass Top App Bar with centered `56px` `GlassSearch`, and `24px` rounded `surface-container-lowest` content panes floating on a `surface-container-low` canvas.
+- **Avoid stacking traps:** Never put `isolation: isolate`, `z-index: 0`, `transform`, `filter`, or `opacity < 1` on wrappers around glass. The engine keeps the label readable by falling back to a simpler per-element lens there, and the audit fails it.
+- Enforce **one uniform height per control row** (`32px sm`, `40px md`, `48px lg`, `56px xl`), **`≥ 8px` gaps** between standalone buttons, and **`< 6px` gaps** strictly inside intentional `[data-glg-cohesion]` coupled groups.
+
+---
+
+## 3. Five design rules
 
 1. **Tonal Hierarchy First, Glass Second.**
    Build structural architecture (viewport canvas, navigation rails, sidebars, inspectors, workspace content sheets, dense data tables, and forms) with **Material 3 Tonal Surface Containers** (`surface` → `surface-container-lowest`…`highest`). Reserve optical glass strictly for **interactive controls**, **floating navigation bars/docks**, **search pills**, **hero cards over rich color/media**, and **transient overlays** (selects, menus, popovers, dialogs, toasts). **Never** apply glass to structural sidebars/panes, and **never** nest glass inside glass (`glass-on-glass`).
@@ -85,152 +136,302 @@ A framework-agnostic frontend design system combining **true optical WebGL2 Liqu
 3. **Google Typography & Icon Discipline.**
    Use **Google Sans Flex** (6-axis variable font; fallback `'Google Sans', 'Plus Jakarta Sans', 'Inter', 'Roboto', system-ui, sans-serif`) paired with **JetBrains Mono** / **Roboto Mono** and `font-variant-numeric: tabular-nums` for metrics, counters, sliders, and reels. Use `font-weight: 500` (Medium) for buttons, tabs, and UI labels (never heavy 600 everywhere), `GRAD -15` in dark mode to counter halation, **sentence case** on all buttons, headings, and dialogs, and **Material Symbols Rounded** transitioning cleanly from `FILL 0` (resting) to `FILL 1` (active/selected).
 4. **Fluid Physics by Default + Expressive Shape Morphing.**
-   Ship **full fluid physics by default** (`preset: 'fluid'`): real damped harmonic springs, tactile hover swell wobble, rubber-band pointer pull/stretch, press bloom + M3 pill-to-squircle (`9999px → 12px`) corner morphing, and intentional **`< 6px` neighbor cohesion melting** (`[data-glg-cohesion]` / `linkGlassPair`) for coupled controls like `GlassCounter`, `GlassActionPill` droplets, and cohesion sandboxes. Enforce **`≥ 8px` gaps** (`--glg-gap-controls`) between unrelated standalone glass buttons so independent controls never fuse accidentally. Provide opt-in calm presets (`setMotionPreset('calibrated' | 'quick')`) when denser productivity workflows call for restraint. Strictly split **Dual-Family Springs**: underdamped **Spatial Springs** for geometry/position/scale/shape, and critically damped **Effects Springs** (`ζ = 1.0`, zero overshoot) for color, opacity, elevation, and state layers. Motion automatically snaps cleanly under `prefers-reduced-motion: reduce`.
+   Ship **full fluid physics by default** (`preset: 'fluid'`): real damped harmonic springs, tactile hover swell wobble, rubber-band pointer pull/stretch, press bloom + M3 pill-to-squircle (`9999px → 12px`) corner morphing, and intentional **`< 6px` neighbor cohesion melting** (`[data-glg-cohesion]` / `linkGlassPair`) for coupled controls like `GlassCounter`, `GlassActionPill` droplets, and cohesion sandboxes. Enforce **`≥ 8px` gaps** (`--glg-gap-controls`) between unrelated standalone glass buttons so independent controls never fuse accidentally. Use the calmer `'calibrated'` preset when dense productivity workflows call for restraint; `'quick'` removes most of the physics and fails the audit. Strictly split **Dual-Family Springs**: underdamped **Spatial Springs** for geometry/position/scale/shape, and critically damped **Effects Springs** (`ζ = 1.0`, zero overshoot) for color, opacity, elevation, and state layers. Motion automatically snaps cleanly under `prefers-reduced-motion: reduce`.
 5. **Unified State Layers, Shared A11y & M3 Dialog Ergonomics.**
-   Pair Material 3 semantic state layers (`hover 8%`, `focus 10%`, `pressed 10%`, `dragged 16%`) with pointer-origin **Refractive Glass Ripples** and a `2px` primary `:focus-visible` ring (`outline-offset: 2px`). Use our shared zero-dependency `a11y.js` core (focus trap, roving tabindex, Escape/outside dismiss, ARIA live announcer) across both Vanilla and React 19 — no Radix or Base UI required. In dialogs (`GlassDialog`), align actions **trailing-right** with `Cancel` to the left of the explicit sentence-case verb (`Delete draft`, `Archive workspace`) and semantic `--md-sys-color-error` fill for destructive confirmations — never Apple-style centered stacked `Yes/No` alerts.
+   Pair Material 3 semantic state layers (`hover 8%`, `focus 10%`, `pressed 10%`, `dragged 16%`) with pointer-origin **Refractive Glass Ripples** and a `2px` primary `:focus-visible` ring (`outline-offset: 2px`). Use our shared zero-dependency `a11y.js` core (focus trap, roving tabindex, Escape/outside dismiss, ARIA live announcer) in every stack — no third-party UI library required. In dialogs (`GlassDialog`), align actions **trailing-right** with `Cancel` to the left of the explicit sentence-case verb (`Delete draft`, `Archive workspace`) and semantic `--md-sys-color-error` fill for destructive confirmations — never Apple-style centered stacked `Yes/No` alerts.
 
 ---
 
-## 2. Quick-Start Workflow (Install / Copy Verbatim)
+## 4. The 22 verbs
 
-Choose the path matching the target project's stack. **Do not rewrite engine or component internals from scratch.**
+Each interaction has one component. Set the attribute value on the host element, or call `ComponentName.mount(el, options)`.
 
-### Path A — React 19 + Tailwind v4 (shadcn Registry — Recommended)
+| # | Verb | User Need | Component(s) | `data-glg-component` | Material Role |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 1 | **Press** | Single action or CTA link across 5 emphasis tiers + destructive | `GlassButton` | `button` | Clear / Tinted Optical Glass or M3 Tonal |
+| 2 | **Create** | Primary screen creation action (`56px` squircle or Extended FAB) | `GlassFAB` | `fab` | Tinted Primary Container Glass |
+| 3 | **Commit** | Single hero async commit (`Deploy → Deploying… → Deployed`) with SDF droplet merge | `GlassActionPill` | `action-pill` | Filled Tinted Glass (SDF Droplet Merge, max 1/screen) |
+| 4 | **Share** | 2–5 closely related toolbar, segmented, or split actions | `GlassButtonGroup` | `button-group` | Unified Connected Glass / Tonal Track |
+| 5 | **Travel** | Switch 2–5 views or timeframes in place with a refractive gliding lens | `GlassTabs`, `GlassLens` | `tabs`, `lens` | Tonal Track + Clear Refractive Travelling Lens |
+| 6 | **Tag** | Short sentence-case status badge, filter chip, or numeric pill | `GlassBadge` | `badge` | Tonal Container / Clear Glass Chip |
+| 7 | **Confirm** | High-stakes drag-to-confirm action with magnifying lens thumb | `GlassSlideToConfirm` | `slide-to-confirm` | Tonal Track + Magnifying Glass Lens Thumb |
+| 8 | **Hold** | Media/KPI widget over rich backdrop vs. structured workspace data card | `GlassCard`, `TonalCard` | `card`, `tonal-card` | Frosted Card Glass (Media) or M3 Surface Container (Data) |
+| 9 | **Flip** | Immediate binary toggle with stretchable clear glass lens knob | `GlassSwitch` | `switch` | Tonal Track + Magnifying Refractive Lens Knob |
+| 10 | **Tick** | Checked, unchecked, and indeterminate multi-select option | `GlassCheckbox` | `checkbox` | Morphing Tonal Border + Refractive Press Bloom |
+| 11 | **Slide** | Continuous range adjustment or stepped `< 6px` cohesive numeric count | `GlassSlider`, `GlassCounter` | `slider`, `counter` | Tonal Track + Magnifying Lens Thumb / Cohesion Stepper |
+| 12 | **Type** | Form text entry with visible label, budding clear droplet, & error shake | `GlassInput` | `input` | M3 Outlined / Filled Tonal Well + Budding Clear Droplet |
+| 13 | **Search** | `56px` global Google search pill with budding scope droplets & results | `GlassSearch` | `search` | Elevated Frosted Glass Pill + Budding Droplet Layer |
+| 14 | **Roll** | Momentum scroll-wheel date/time/option picker with tabular numerals | `GlassDateReel` | `date-reel` | Tonal Drum + Central Magnifying Clear Glass Lens Bar |
+| 15 | **Choose** | Pick 1 option from a list (5+ items) with SDF liquid neck stretch | `GlassSelect`, `GlassPopup` | `select` | High-Frost Overlay Glass + SDF Liquid Neck Stretch |
+| 16 | **Command** | Anchored command dropdown, right-click context menu, or submenu | `GlassDropdownMenu`, `GlassMenu`, `GlassPopup` | `dropdown-menu`, `menu` | High-Frost Overlay Glass |
+| 17 | **Unfold** | Contextual floating panel for rich controls, details, or mini-forms | `GlassPopover`, `GlassPopup` | `popover` | High-Frost Overlay Glass |
+| 18 | **Rise** | Focused modal decision or short form (`28px` radius + scrim) | `GlassDialog` | `dialog` | High-Frost Overlay Glass (`28px`) + Scrim |
+| 19 | **Expand** | Progressive disclosure list whose active tile parts into elevated glass | `GlassAccordion` | `accordion` | M3 Tonal Cards → Parted Elevated Frosted Glass |
+| 20 | **Arrive** | Stacking notification queue with hover fan-out, `Undo`, & subtle page-lean | `GlassToaster` | `toaster` | Inverse / Frosted Glass Stack + Subtle Page-Lean |
+| 21 | **Browse** | Spring-snapping horizontal card carousel with swipe momentum & glass nav | `GlassCarousel` | `carousel` | Tonal / Media Slides + Clear Optical Glass Nav Controls |
+| 22 | **Sweep** | 4-color Google Blue/Red/Yellow/Green optical veil route/theme transition | `sweepPage` | call `sweepPage()` | 4-Color Google Translucent Optical Glass Veil |
 
-Install verbatim from the hosted shadcn-compatible registry (`https://kiarashahmadi.github.io/kas-design/r/`):
+---
+
+## 5. Finish line
+
+Do not report the work as done until this passes against the running app:
 
 ```bash
-# Install the entire optical engine, tokens, provider, and all 22-verb components:
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/all.json
-
-# Or install only the optical core + provider + GlassSurface, then add specific verbs:
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/core.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-button.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-tabs.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-dialog.json
+node "<skill-dir>/scripts/audit-glass.mjs" <project-dir> --url http://localhost:<port> [--url <another page>]
 ```
 
-*(Bundle slugs: `all`, `core`, `tokens`, `actions`, `inputs`, `overlays`. Offline or local repo? Copy `registry/react/google-liquid-glass/` alongside `skills/google-liquid-glass/resources/{core,components,tokens.css,glass-refraction.svg}` verbatim.)*
+It opens the app in Chrome and measures it: engine present and unmodified, every surface drawn by the lens, something to refract, springs that respond and settle, readable text in light and dark, no idle GPU work, and a usable phone layout. The project can be in any language; the audit itself needs Node 18+ and a Chromium-based browser.
 
-Wrap the app root in `<GlassProvider>` (configured with `preset="fluid"`, `tier="auto"`, optional `seedColor` from `GOOGLE_SEED_PRESETS`, and `theme`):
+- **Exit 1:** fix the causes and run it again. Do not work around a check.
+- **Exit 2:** it could not run. Tell the user, and say what you verified by hand instead.
+- **Exit 0:** open the saved screenshots and go through the taste checklist in [references/glass-quality.md](./references/glass-quality.md#5-finish-line). Measurements cannot judge taste; you can.
 
-```tsx
-import { GlassProvider, GlassButton, GlassTabs, GlassToaster } from '@/components/google-liquid-glass';
+Then tell the user which stack you chose and why, and what the audit reported.
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <GlassProvider preset="fluid" tier="auto" seedColor="#0B57D0">
-      {children}
-      <GlassToaster position="bottom-start" />
-    </GlassProvider>
-  );
+---
+
+## 6. Reference map
+
+- [references/glass-quality.md](./references/glass-quality.md): quality bar, backdrop recipes, shortcuts, finish line
+- [references/stack-integration.md](./references/stack-integration.md): setup, events, and state in any stack
+- [references/components.md](./references/components.md): markup, options, and accessibility for every component
+- [references/layout-patterns.md](./references/layout-patterns.md): app shell, stacking, spacing
+- [references/design-tokens.md](./references/design-tokens.md): color, type, shape, optics, springs
+- [examples/showcase.html](./examples/showcase.html): every component, live
+- Optional typed wrappers for React projects: [stack-integration.md, section 4](./references/stack-integration.md#4-optional-the-react-adapter), from `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/`
+
+**Working on this skill's own repository?** Run `node scripts/build-artifacts.mjs`, then `node scripts/verify-skill.mjs`.
+
+---
+
+## 4. Glass Quality Bar (`skills/google-liquid-glass/references/glass-quality.md`)
+
+# Glass quality bar
+
+Read this before designing a screen, and again before calling it finished. It applies equally to every language and framework.
+
+## 1. What real glass does
+
+A blurred, semi-transparent rectangle is not glass. The engine produces all of the following; your job is to give it the right conditions and stay out of its way.
+
+| Quality | What you should see | What it needs from you |
+| :--- | :--- | :--- |
+| Refraction | Lines and shapes bend at the rim | Something with edges behind the glass |
+| Clean center | Text stays sharp, frost is calm | No hard-coded text color on clear glass |
+| Light | A bright top rim that follows the pointer | No borders or shadows of your own on glass |
+| Weight | Hover swell, press squash, spring back | No `transform` or `transition` of your own on glass controls |
+| Liquidity | Lenses glide, droplets merge, necks stretch | At least one signature component per app |
+| Rest | Nothing moves and the GPU sleeps | No endless animation loops |
+
+## 2. Shortcuts that fail the audit
+
+| Shortcut | Do this instead |
+| :--- | :--- |
+| Writing `backdrop-filter`, `backdrop-blur-*`, or an SVG displacement filter yourself | Use a component or a `.glg-glass-*` class |
+| Rewriting or trimming the shader, springs, or component code | Copy `resources/` unmodified; customize with tokens and options |
+| `tier: 'css'`, `tier: 'svg'`, or `cssOnly` | `tier: 'auto'` |
+| `preset: 'quick'`, `fluid: false` | `'fluid'`, or `'calibrated'` for dense tools |
+| `hover:scale-105` or a CSS transition on a glass control | Let the spring controller move it |
+| Clear glass on a flat color or a smooth gradient | Add detail behind it, or use `filled`, `tonal`, or `TonalCard` |
+| Glass on sidebars, tables, forms, or whole pages | Tonal surfaces |
+| A glass card inside a glass card | One glass layer; tonal or filled controls inside |
+
+Users who ask their system for less motion or less transparency, and browsers without WebGL2, get a calmer version automatically. Do not build that yourself.
+
+## 3. Give the lens something to bend
+
+A lens can only bend edges, so a plain gradient looks the same with or without it. In order of preference:
+
+1. **The product itself:** a photo, map, video, chart, or artwork the user came for.
+2. **Quiet artwork** in the brand palette, when there is no such content.
+
+Put `data-glg-backdrop` on the stage. Three starting points; change the colors, angle, and scale so that no two products look alike:
+
+```css
+/* Bands: broad color planes with crisp seams */
+.stage-bands {
+  background:
+    repeating-linear-gradient(112deg, transparent 0 132px, rgb(255 255 255 / 0.55) 132px 134px),
+    linear-gradient(112deg, #0b57d0 0 22%, #1a73e8 22% 41%, #7cacf8 41% 58%, #f6ad01 58% 66%, #e8f0fe 66%);
+}
+
+/* Contours: a calm technical field */
+.stage-contours {
+  background:
+    repeating-radial-gradient(circle at 78% 18%, transparent 0 21px, rgb(20 108 46 / 0.5) 21px 22.5px),
+    repeating-radial-gradient(circle at 8% 96%, transparent 0 27px, rgb(0 106 106 / 0.45) 27px 28.5px),
+    linear-gradient(160deg, #f4fbf4, #d3ecdc);
+}
+
+/* Night grid: depth for dark interfaces */
+.stage-night {
+  background:
+    radial-gradient(60% 70% at 80% 12%, rgb(101 85 235 / 0.75), transparent 70%),
+    radial-gradient(50% 60% at 6% 92%, rgb(26 115 232 / 0.7), transparent 70%),
+    linear-gradient(rgb(168 199 250 / 0.3) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(90deg, rgb(168 199 250 / 0.3) 1px, transparent 1px) 0 0 / 36px 36px,
+    #0a1022;
 }
 ```
 
-### Path B — Vanilla HTML / Vue / Svelte / Angular (Copy Verbatim)
+Images from another host must allow cross-origin reads (`Access-Control-Allow-Origin`), or the lens cannot see them. Serving them from your own origin always works.
 
-1. Load **Google Sans Flex**, **JetBrains Mono**, and **Material Symbols Rounded** in `<head>` (exact `<link>` in [references/design-tokens.md](./references/design-tokens.md#4-typography--icons)).
-2. Copy the `resources/` files verbatim into your project:
-   - `resources/tokens.css`
-   - `resources/glass-refraction.svg` *(optional static Tier 2 SVG fallback)*
-   - `resources/core/*` (`webgl-engine.js`, `backdrop-snapshot.js`, `svg-sdf-fallback.js`, `physics.js`, `dynamic-color.js`, `a11y.js`, `index.js`)
-   - `resources/components/*` (`components.css`, `actions.{css,js}`, `inputs.{css,js}`, `overlays.{css,js}`, `index.js`)
-3. Link `resources/components/components.css` (which imports `tokens.css` + all 3 component stylesheets) and initialize once on mount (`DOMContentLoaded`, Vue `onMounted`, Svelte `onMount`, Angular `afterNextRender`):
+## 4. Spend the effect where it counts
 
-```js
-import { initGoogleLiquidGlass, GOOGLE_SEED_PRESETS } from './resources/core/index.js';
-import { initAllComponents } from './resources/components/index.js';
+- **One hero moment per screen.** Decide which control or card the eye should land on and give that one the best backdrop.
+- **At least one signature motion per app,** chosen because the task needs it: `GlassTabs` to switch views, `GlassActionPill` for an async commit, `GlassSelect` for a choice, `GlassCounter` or `GlassSlider` for a quantity.
+- **Restraint everywhere else.** Glass should cover well under a third of the screen.
+- **Entrances:** animate the glass element itself, with `animation-fill-mode: backwards`. A finished `forwards` or `both` animation on a wrapper leaves a stacking context that downgrades every lens inside it.
 
-const cleanupEngine = initGoogleLiquidGlass(document, {
-  tier: 'auto',           // 'auto' | 'webgl2' | 'svg' | 'css'
-  preset: 'fluid',        // 'fluid' (default) | 'calibrated' | 'quick'
-  seed: GOOGLE_SEED_PRESETS.googleBlue,
-});
-const cleanupComponents = initAllComponents(document);
+## 5. Finish line
 
-// On SPA unmount:
-// cleanupComponents();
-// cleanupEngine();
+Work is finished when both parts pass.
+
+**Measured.** Run the app, then:
+
+```bash
+node "<skill-dir>/scripts/audit-glass.mjs" <project-dir> --url http://localhost:<port> [--url <another page>]
 ```
 
-### Step 2 — Architect the Screen Shell
+It needs Node 18+ and Chrome, Edge, or Chromium, whatever the project itself is written in. Exit code 0 means passed, 1 means something must be fixed, 2 means it could not run. Fix the cause of each failure. Never edit the audit, hide elements from it, or report success after a 1 or 2. If it cannot run in your environment, say so and list what you checked by hand.
 
-Read [references/layout-patterns.md](./references/layout-patterns.md) before laying out multi-panel screens:
-- Use the **Google Workspace Adaptive Shell**: `80px` desktop Navigation Rail (collapsible to `256px` drawer; Floating Glass Bottom Pill Dock below `768px`), `64px` sticky glass Top App Bar with centered `56px` `GlassSearch`, and `24px` rounded `surface-container-lowest` content panes floating on a `surface-container-low` canvas.
-- **Avoid WebGL2 stacking traps:** Never put `isolation: isolate`, `z-index: 0`, `transform`, or `opacity < 1` on ancestor layout wrappers containing glass controls—doing so traps child text underneath the root `z-index: 1` WebGL2 canvas.
-- Enforce **one uniform height per control row** (`32px sm`, `40px md`, `48px lg`, `56px xl`), **`≥ 8px` gaps** between standalone buttons, and **`< 6px` gaps** strictly inside intentional `[data-glg-cohesion]` coupled groups.
+**Seen.** Open the screenshots the audit saved and answer honestly:
 
----
+- [ ] Can I see lines or shapes bend at the edge of the main glass element?
+- [ ] Is there one clear focal point, or is everything competing?
+- [ ] Is every label instantly readable, in light and in dark?
+- [ ] Do spacing, row heights, and corner radii look deliberate?
+- [ ] Does the backdrop belong to this product, or could it be any template?
+- [ ] Does the phone layout look designed rather than squeezed?
 
-## 3. Complete 22-Verb Decision Matrix (Zero Overlap)
-
-Every interaction maps 1:1 to `COMPONENT_VERBS` in [resources/components/index.js](./resources/components/index.js). Read [references/components.md](./references/components.md) for exact Vanilla ES, declarative `data-glg-component`, and React 19 snippets, ARIA contracts, and UX copy rules.
-
-| # | Verb | User Need | Vanilla / React Component(s) | shadcn Slug | Material Role |
-| :-: | :--- | :--- | :--- | :--- | :--- |
-| 1 | **Press** | Single action or CTA link across 5 emphasis tiers + destructive | `GlassButton` | `glass-button` | Clear / Tinted Optical Glass or M3 Tonal |
-| 2 | **Create** | Primary screen creation action (`56px` squircle or Extended FAB) | `GlassFAB` | `glass-fab` | Tinted Primary Container Glass |
-| 3 | **Commit** | Single hero async commit (`Deploy → Deploying… → Deployed`) with SDF droplet merge | `GlassActionPill` | `glass-action-pill` | Filled Tinted Glass (SDF Droplet Merge, max 1/screen) |
-| 4 | **Share** | 2–5 closely related toolbar, segmented, or split actions | `GlassButtonGroup` | `glass-button-group` | Unified Connected Glass / Tonal Track |
-| 5 | **Travel** | Switch 2–5 views or timeframes in place with a refractive gliding lens | `GlassTabs`, `GlassLens` | `glass-tabs` | Tonal Track + Clear Refractive Travelling Lens |
-| 6 | **Tag** | Short sentence-case status badge, filter chip, or numeric pill | `GlassBadge` | `glass-badge` | Tonal Container / Clear Glass Chip |
-| 7 | **Confirm** | High-stakes drag-to-confirm action with magnifying lens thumb | `GlassSlideToConfirm` | `glass-slide-to-confirm` | Tonal Track + Magnifying Glass Lens Thumb |
-| 8 | **Hold** | Media/KPI widget over rich backdrop vs. structured workspace data card | `GlassCard`, `TonalCard` | `glass-card` | Frosted Card Glass (Media) or M3 Surface Container (Data) |
-| 9 | **Flip** | Immediate binary toggle with stretchable clear glass lens knob | `GlassSwitch` | `glass-switch` | Tonal Track + Magnifying Refractive Lens Knob |
-| 10 | **Tick** | Checked, unchecked, and indeterminate multi-select option | `GlassCheckbox` | `glass-checkbox` | Morphing Tonal Border + Refractive Press Bloom |
-| 11 | **Slide** | Continuous range adjustment or stepped `< 6px` cohesive numeric count | `GlassSlider`, `GlassCounter` | `glass-slider`, `glass-counter` | Tonal Track + Magnifying Lens Thumb / Cohesion Stepper |
-| 12 | **Type** | Form text entry with visible label, budding clear droplet, & error shake | `GlassInput` | `glass-input` | M3 Outlined / Filled Tonal Well + Budding Clear Droplet |
-| 13 | **Search** | `56px` global Google search pill with budding scope droplets & results | `GlassSearch` | `glass-search` | Elevated Frosted Glass Pill + Budding Droplet Layer |
-| 14 | **Roll** | Momentum scroll-wheel date/time/option picker with tabular numerals | `GlassDateReel` | `glass-date-reel` | Tonal Drum + Central Magnifying Clear Glass Lens Bar |
-| 15 | **Choose** | Pick 1 option from a list (5+ items) with SDF liquid neck stretch | `GlassSelect`, `GlassPopup` | `glass-select`, `glass-popup` | High-Frost Overlay Glass + SDF Liquid Neck Stretch |
-| 16 | **Command** | Anchored command dropdown, right-click context menu, or submenu | `GlassDropdownMenu`, `GlassMenu`, `GlassPopup` | `glass-dropdown-menu`, `glass-menu`, `glass-popup` | High-Frost Overlay Glass |
-| 17 | **Unfold** | Contextual floating panel for rich controls, details, or mini-forms | `GlassPopover`, `GlassPopup` | `glass-popover`, `glass-popup` | High-Frost Overlay Glass |
-| 18 | **Rise** | Focused modal decision or short form (`28px` radius + scrim) | `GlassDialog` | `glass-dialog` | High-Frost Overlay Glass (`28px`) + Scrim |
-| 19 | **Expand** | Progressive disclosure list whose active tile parts into elevated glass | `GlassAccordion` | `glass-accordion` | M3 Tonal Cards → Parted Elevated Frosted Glass |
-| 20 | **Arrive** | Stacking notification queue with hover fan-out, `Undo`, & subtle page-lean | `GlassToaster` | `glass-toaster` | Inverse / Frosted Glass Stack + Subtle Page-Lean |
-| 21 | **Browse** | Spring-snapping horizontal card carousel with swipe momentum & glass nav | `GlassCarousel` | `glass-carousel` | Tonal / Media Slides + Clear Optical Glass Nav Controls |
-| 22 | **Sweep** | 4-color Google Blue/Red/Yellow/Green optical veil route/theme transition | `sweepPage` | `sweep-page` | 4-Color Google Translucent Optical Glass Veil |
-
-*(Shared React 19 utilities bundled with `core`: `GlassProvider`, `GlassSurface`, `GlassCohesionGroup`, `useGlassEngine`, `useDynamicColor`, `useOpticalTier`, `useMotionPreset`, `useOpticalConfig`, and `useToast` with `glass-toaster`.)*
+A "no" is a defect. Fix it and run the audit again.
 
 ---
 
-## 4. Before You Finish — Verification Audit
+## 5. Stack Integration (`skills/google-liquid-glass/references/stack-integration.md`)
 
-Inspect every generated screen and codebase change against this strict checklist before delivering. When working inside this repository, always run `node scripts/verify-skill.mjs` to enforce automated sync, syntax, and WCAG AA checks.
+# Stack integration
 
-| Mistake to Catch | Required Fix | Why |
+The engine is plain browser JavaScript and CSS. It has no framework, no package, and no build step, so it behaves identically under every language and framework. No stack gets better glass than another. Pick the stack for the product, then follow the same three steps.
+
+## 1. The three steps
+
+**Copy the engine, unmodified,** into a folder your stack serves or bundles:
+
+```bash
+cp -R "<skill-dir>/resources" "<project>/<assets>/google-liquid-glass"
+```
+
+`<assets>` is whatever fits: `public/`, `static/`, `wwwroot/`, `app/assets/`, `src/lib/`. Keep the folder structure; the files import each other by relative path.
+
+**Load the styles** in `<head>`, plus the fonts from [design-tokens.md, section 4](./design-tokens.md#4-typography--icons):
+
+```html
+<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />
+```
+
+**Call `mountGlass()` once,** in the browser, after the first render:
+
+```html
+<script type="module">
+  import { mountGlass } from '/google-liquid-glass/components/index.js';
+  mountGlass();
+</script>
+```
+
+That is the whole integration. Markup is the HTML in [components.md](./components.md): an element with `data-glg-component` becomes that component. With a bundler, import the same two files from source instead (`import './google-liquid-glass/components/components.css'`). Strict TypeScript works as is; type declarations ship next to the code.
+
+`mountGlass(root = document, options)` accepts `{ preset, seed, tier, optics }` and returns an unmount function. Leave `tier` at `'auto'`.
+
+### Why one call is enough
+
+`mountGlass()` watches the page. Conditional blocks, list items, route changes, and HTML swapped in by a server are mounted when they appear and torn down when they leave, even when a router replaces `<body>`. You do not need per-component lifecycle code.
+
+The older pair `initGoogleLiquidGlass()` + `initAllComponents()` only handles elements that exist when you call it. Anything rendered later silently stays flat CSS blur. Use `mountGlass()`.
+
+## 2. Where the call goes
+
+Listed alphabetically. The snippet never changes, only its place.
+
+| Stack | Put the engine in | Call `mountGlass()` |
 | :--- | :--- | :--- |
-| Glass applied to sidebars, page backgrounds, data tables, or nested inside another glass card | Replace structural chrome with `surface-container-low` / `surface-container-lowest`; remove nested glass (`glass-on-glass`) | Tonal surfaces carry hierarchy; glass-on-glass creates murky double-blur and visual fatigue |
-| Hand-written ad-hoc GLSL shaders, copy-pasted CSS glass hacks, or custom spring/focus code | Install verbatim via `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/<slug>.json` or copy `resources/{core,components}` | Preserves 1-context WebGL2 UBO batching, Safari/Firefox SVG guards, `0%` idle GPU, and shared ARIA contracts |
-| `isolation: isolate`, `z-index: 0`, `transform`, or `opacity < 1` on parent wrappers around Tier 1 WebGL2 glass controls | Remove stacking-context traps from ancestor layout shells; keep root canvas at `z: 1` (`--glg-canvas-z`) and lifted glass text at `z: 2` (`--glg-surface-z`) | Trapped ancestors paint *underneath* the fixed `z-index: 1` WebGL2 canvas, washing out button labels and icons |
-| Continuous idle `requestAnimationFrame` loop in app or demo code | Rely on `core/webgl-engine.js` & `core/physics.js` on-demand scheduling; verify `getEngineStats().rafActive === false` at rest | Maintains the strict `0%` idle GPU / `0` idle RAF battery and performance budget |
-| Chromatic dispersion blurring center UI text or text failing WCAG AA `≥ 4.5:1` contrast | Keep dispersion rim-only (`dispersion <= 0.6`), honor adaptive `data-glg-tone="light|dark"`, and verify Dynamic Color seeds via `generateM3Palette` / `contrastRatio` | Optical beauty must never compromise WCAG AA legibility |
-| Clear glass placed over a flat white or plain grey panel | Stage vivid `[data-glg-backdrop]` color/imagery behind clear glass, or switch to `.glg-btn-filled` / `.glg-btn-tonal` / `TonalCard` | Clear glass over flat panels looks muddy and loses refracted depth |
-| Accidental `< 6px` spacing between unrelated standalone buttons | Use `≥ 8px` (`--glg-gap-controls`) for standalone buttons; reserve `< 6px` exclusively for intentional `[data-glg-cohesion]` / `GlassCounter` coupled droplets | Prevents unintended SDF `smin` liquid fusion between unrelated actions |
-| Underdamped spatial spring applied to color, opacity, state layers, or shadows | Split transitions: `--glg-spring-spatial-*` strictly for geometry/scale/shape; critically damped `--glg-spring-effects-*` (`ζ = 1.0`) for color/opacity/elevation | Color and opacity must never bounce or overshoot |
-| Apple-style alert dialogs (centered stacked buttons, `Cancel` below, `Title Case`, `Yes/No`) | Use `GlassDialog`: trailing-right actions, `Cancel` left of sentence-case verb (`Delete draft`), semantic `error` fill for destructive confirmations | Preserves Google Material 3 UX writing and ergonomics |
-| Missing dark mode, static icons, mixed row heights, or broken a11y fallbacks | Verify `[data-theme="dark"]`, Material Symbols `FILL 0 → 1`, uniform row height (`32/40/48/56px`), `2px` `:focus-visible` ring, `prefers-reduced-motion`, and `prefers-reduced-transparency` | Guarantees first-class polish across all user devices and accessibility preferences |
-| Unverified repository edits or out-of-sync registry/docs | Run `node scripts/build-artifacts.mjs` (if registry/docs changed) and verify `node scripts/verify-skill.mjs` exits `0` | Prevents silent drift across Vanilla, React 19, shadcn JSON items, `llms.txt`, and showcase |
+| Angular | `src/google-liquid-glass`, styles in `angular.json` | `afterNextRender(() => mountGlass())` in the root component |
+| Astro | `public/` | Module script in the base layout |
+| Django, Flask, FastAPI | `static/` | Module script in the base template |
+| Electron, Tauri, Wails, Capacitor | The web app inside the shell | As for that web app |
+| Express, Go, Rust, Java, Kotlin, or any other server | The static folder | Module script in the base template |
+| HTMX, Alpine, Unpoly | Wherever static files live | Module script in the page; swaps are picked up |
+| Laravel, Livewire | `public/` | Module script in the layout |
+| Lit and web components | `src/` | `firstUpdated()`. Render into light DOM: `createRenderRoot() { return this; }` |
+| Next.js, Remix, and other hydrated React | `src/lib/` or `public/` | `useEffect(() => mountGlass(), [])` in a client component |
+| Phoenix LiveView | `assets/vendor` or `priv/static` | In `app.js`, after `liveSocket.connect()` |
+| Plain HTML | Next to the page | Module script before `</body>` |
+| Preact, React | `src/` | `useEffect(() => mountGlass(), [])` in the root component |
+| Rails, Hotwire | `app/assets` or `public/` | Module script in the layout; Turbo navigation is picked up |
+| Solid | `src/` | `onMount(() => onCleanup(mountGlass()))` |
+| Svelte, SvelteKit | `src/lib/` | `onMount(() => mountGlass())` in the root layout |
+| Vue, Nuxt | `src/` or `public/` | `onMounted(() => { unmount = mountGlass(); })` in the root component |
+| WebAssembly (Blazor, Leptos, Yew, Dioxus) | The served static folder | Module script in the host HTML page; it mounts whatever the WASM app renders |
+
+**Hydrated pages (SSR):** render the glass markup on the server, but call `mountGlass()` only after hydration, from the framework's mounted hook. Components add their own nodes, and doing that earlier causes hydration mismatches.
+
+**Not a fit:** interfaces that never touch a browser engine, such as SwiftUI, Jetpack Compose, or Flutter's own canvas. Say so instead of imitating the look with a blur.
+
+## 3. State and events, without a framework adapter
+
+Components speak DOM. Listen on the host element, and call methods on the instance:
+
+```js
+import { getGlassInstance } from './google-liquid-glass/components/index.js';
+
+volumeEl.addEventListener('change', (event) => save(event.detail.value));
+getGlassInstance(volumeEl).setValue(40);
+```
+
+| Component | Event | `event.detail` | Useful methods |
+| :--- | :--- | :--- | :--- |
+| `button` (toggle) | `change` | `{ pressed }` | `setPressed()`, `setDisabled()`, `setLabel()` |
+| `action-pill` | `statechange`, `success`, `error` | `{ state }` | `setState('loading')`, `reset()` |
+| `button-group` | `change` | `{ value, values, index }` | `setValue()` |
+| `tabs` | `change` | `{ value, index, previousIndex }` | `select(valueOrIndex)` |
+| `badge` | `change`, `dismiss` | `{ selected }` | `toggle()`, `dismiss()` |
+| `slide-to-confirm` | `confirm`, `reset` | `{ confirmed }` | `reset()` |
+| `switch` | `change` | `{ checked, value }` | `setChecked()` |
+| `checkbox` | `change` | `{ checked, indeterminate }` | `setChecked()`, `setIndeterminate()` |
+| `slider` | `input`, `change` | `{ value, percent, formatted }` | `setValue()` |
+| `counter` | `change` | `{ value, delta }` | `setValue()` |
+| `input` | `input`, `change`, `clear` | `{ value }` | `setValue()`, `setError()` |
+| `search` | `input`, `search`, `select`, `scopechange` | `{ query, scope }` or `{ item }` | `setItems()`, `open()`, `close()` |
+| `date-reel` | `change` | `{ values, formatted, date }` | `setDate()` |
+| `select` | `change` | `{ value, option, index }` | `select()`, `setOptions()` |
+| `dropdown-menu`, `menu` | `glg:select` | `{ id, item, index }` | `open()`, `close()`, `setItems()` |
+| `popover` | `glg:open`, `glg:close` | `{ popover, reason }` | `open()`, `close()` |
+| `dialog` | `glg:confirm`, `glg:cancel`, `glg:close` | `{ dialog, result }` | `open()`, `close()` |
+| `accordion` | `glg:change` | `{ expanded, id }` | `expand()`, `collapse()` |
+| `carousel` | `glg:slide` | `{ index, count }` | `next()`, `prev()`, `goTo()` |
+
+Native `input` and `change` events from fields inside a component bubble through the host too and carry no `detail`. Read `event.detail?.value` where both can arrive.
+
+Three rules keep a framework and a component from fighting over the same element:
+
+- Keep `class` static on a component host. The component adds state classes to it.
+- Leave these hosts empty; they build their own content: `switch`, `checkbox`, `slider`, `counter`, `input`, `search`, `date-reel`, `slide-to-confirm`, `toaster`.
+- `data-*` options are read once, at mount. Afterwards change state with methods.
+
+## 4. Optional: the React adapter
+
+React projects can use typed wrapper components instead of the HTML attributes. They are thin wrappers over the same engine and render the same glass, so this is a matter of taste, not quality. They need React 19 and the `@/` import alias; Tailwind is not required.
+
+```bash
+npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/all.json
+```
+
+Wrap the app in `<GlassProvider>` and do not call `mountGlass()` as well. Import `@/lib/google-liquid-glass/components/components.css` globally. JSX for every component is in [components.md](./components.md). Offline, copy `registry/react/google-liquid-glass/` from the skill's repository to `components/google-liquid-glass/` and `resources/` to `lib/google-liquid-glass/`.
 
 ---
 
-## 5. Reference & Resource Map
-
-- **Tokens, Dynamic Color, Optical Tiers & Spring Presets:** [references/design-tokens.md](./references/design-tokens.md)
-- **22-Verb Component Cookbook (Vanilla + React 19 + shadcn):** [references/components.md](./references/components.md)
-- **Google Workspace Shell, WebGL2 Stacking & Cohesion Layout Rules:** [references/layout-patterns.md](./references/layout-patterns.md)
-- **Drop-In Foundation & 22-Verb Stylesheets:** [resources/tokens.css](./resources/tokens.css), [resources/components/components.css](./resources/components/components.css)
-- **Tiered Optical & Fluid Physics Core:** [resources/core/index.js](./resources/core/index.js) *(backwards-compat shim: [resources/glass-motion.js](./resources/glass-motion.js))*
-- **Complete 22-Verb Vanilla Component Barrel:** [resources/components/index.js](./resources/components/index.js)
-- **Static Tier 2 SDF Rim Refraction Filters:** [resources/glass-refraction.svg](./resources/glass-refraction.svg)
-- **Zero-Build Interactive Showcase:** [examples/showcase.html](./examples/showcase.html)
-- **React 19 + Tailwind v4 Source & shadcn Registry:** `registry/react/google-liquid-glass/`, `registry/registry.json`, `registry/r/*.json`
-- **Build & Automated Verification:** `node scripts/build-artifacts.mjs`, `node scripts/verify-skill.mjs`
-
----
-
-## 4. Design Tokens & Tiered Optical Engine (`skills/google-liquid-glass/references/design-tokens.md`)
+## 6. Design Tokens & Tiered Optical Engine (`skills/google-liquid-glass/references/design-tokens.md`)
 
 # Design Tokens — Google Liquid Glass
 
@@ -316,7 +517,7 @@ const { palette, cleanup } = applyDynamicSeed(GOOGLE_SEED_PRESETS.geminiViolet);
 console.log(contrastRatio(palette.light.onPrimary, palette.light.primary)); // >= 4.65
 ```
 
-In React 19, pass `seedColor` to `<GlassProvider seedColor="#6555EB">` or switch dynamically via `useDynamicColor()`.
+To set the seed at startup, pass `mountGlass(document, { seed: '#6555EB' })`.
 
 ---
 
@@ -440,7 +641,7 @@ The shared optical runtime manages rendering quality automatically via `<html da
 
 ## 6. Motion Physics — Fluid by Default + Dual-Family Springs
 
-Google Liquid Glass ships **Full Fluid Physics by Default** (`data-glg-preset="fluid"`) with opt-in `calibrated` and `quick` presets controlled via `setMotionPreset('fluid' | 'calibrated' | 'quick')` (or `<GlassProvider preset="...">`).
+Google Liquid Glass ships **Full Fluid Physics by Default** (`data-glg-preset="fluid"`) with opt-in `calibrated` and `quick` presets controlled via `setMotionPreset('fluid' | 'calibrated' | 'quick')` or `mountGlass(document, { preset })`.
 
 ### JS Spring Solver Presets (`SPRING_PRESETS` in `core/physics.js`)
 
@@ -475,42 +676,30 @@ All **Effects** springs satisfy `damping ≈ 2 × √(stiffness × mass)` (`ζ =
 
 ---
 
-## 5. Complete 22-Verb Component Cookbook (`skills/google-liquid-glass/references/components.md`)
+## 7. Complete 22-Verb Component Cookbook (`skills/google-liquid-glass/references/components.md`)
 
 # Component Cookbook — Google Liquid Glass (22-Verb Kit)
 
 Complete reference for **all 22 interaction verbs and 27 exported component/utility symbols** in `COMPONENT_VERBS`. Every component owns **one clear verb**, shares our zero-dependency ARIA/focus core (`resources/core/a11y.js`), runs full fluid physics by default, and renders through the shared Tiered Optical Engine (`webgl2` → `svg` → `css` → `solid`).
 
-> **Install / Copy Verbatim:** Never rebuild these components from scratch.
-> - **Vanilla / Vue / Svelte / Angular:** Load `resources/components/components.css`, then call `initGoogleLiquidGlass()` + `initAllComponents()` from `resources/core/index.js` and `resources/components/index.js`.
-> - **React 19 + Tailwind v4:** Install verbatim via `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/<slug>.json` (or `all.json` for the complete kit).
+> **How to read this:** The HTML works in every stack and is all you need. *JavaScript* shows the same component created or controlled from code. *React adapter* lines apply only to React projects that chose the optional typed wrappers; skip them otherwise.
 
-### Global Bootstrap
+### Start once per app
 
 ```js
-// Vanilla ES Modules (zero build required)
-import { initGoogleLiquidGlass } from './resources/core/index.js';
-import { initAllComponents } from './resources/components/index.js';
+import { mountGlass } from './google-liquid-glass/components/index.js';
 
-const stopEngine = initGoogleLiquidGlass(document, { tier: 'auto', preset: 'fluid' });
-const stopComponents = initAllComponents(document);
+mountGlass(); // options: { preset: 'fluid' | 'calibrated', seed: '#0B57D0' }
 ```
 
-```tsx
-// React 19 + Tailwind v4
-import { GlassProvider } from '@/components/google-liquid-glass';
-
-export function Providers({ children }: { children: React.ReactNode }) {
-  return <GlassProvider preset="fluid" tier="auto">{children}</GlassProvider>;
-}
-```
+This mounts every `data-glg-component` on the page and any that appear later. Placement per stack, events, and state are in [stack-integration.md](./stack-integration.md).
 
 ---
 
 ## Part A — Actions & Navigation (8 Verbs, 10 Components)
 
 ### 1. Press — `GlassButton`
-- **shadcn slug:** `glass-button` (`npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-button.json`)
+- **React adapter slug:** `glass-button`
 - **Use for:** Single actions or links across 5 Material 3 emphasis tiers (`filled`, `tonal`, `glass`/`clear`, `outlined`, `text`, plus `tinted` and destructive `error`), sizes `sm` (`32px`), `md` (`40px`), `lg` (`48px`).
 - **Declarative HTML:**
 ```html
@@ -523,8 +712,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   Watch overview
 </button>
 ```
-- **Vanilla ES:** `const btn = GlassButton.mount(el, { variant: 'glass', size: 'md', fluid: true, toggle: false, onClick });`
-- **React 19 JSX:**
+- **JavaScript:** `const btn = GlassButton.mount(el, { variant: 'glass', size: 'md', fluid: true, toggle: false, onClick });`
+- **React adapter:**
 ```tsx
 <GlassButton variant="filled" size="md" icon="add">New workspace</GlassButton>
 <GlassButton variant="glass" size="md" icon="play_arrow">Watch overview</GlassButton>
@@ -533,7 +722,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 - **ARIA & UX Copy:** Sentence case always (`Save changes`, not `SAVE CHANGES`). Icon-only buttons (`glg-btn-icon`) require `aria-label`. Keep `≥ 8px` gaps between standalone buttons; align heights within any row.
 
 ### 2. Create — `GlassFAB`
-- **shadcn slug:** `glass-fab`
+- **React adapter slug:** `glass-fab`
 - **Use for:** The primary screen creation action (`Compose`, `New doc`, `Add`), `56px` squircle (`16px` corner radius) or Extended FAB pill that can collapse on scroll.
 - **Declarative HTML:**
 ```html
@@ -542,15 +731,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   <span class="glg-fab-label">Compose</span>
 </button>
 ```
-- **Vanilla ES:** `const fab = GlassFAB.mount(el, { extended: true, tone: 'primary-container', pinned: false, onClick });`
-- **React 19 JSX:**
+- **JavaScript:** `const fab = GlassFAB.mount(el, { extended: true, tone: 'primary-container', pinned: false, onClick });`
+- **React adapter:**
 ```tsx
 <GlassFAB icon="edit" label="Compose" extended onClick={handleCompose} />
 ```
 - **ARIA & UX Copy:** Always provide `aria-label` when collapsed/icon-only. Limit to 1 primary FAB per screen.
 
 ### 3. Commit — `GlassActionPill`
-- **shadcn slug:** `glass-action-pill`
+- **React adapter slug:** `glass-action-pill`
 - **Use for:** The single hero async commit on a screen (`Deploy → Deploying… → Deployed`) featuring an SDF `smin` budding droplet that merges smoothly during `loading`, turns `tertiary` on `success`, and shakes gently on `error`.
 - **Declarative HTML:**
 ```html
@@ -562,7 +751,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   <span class="glg-action-droplet" aria-hidden="true"></span>
 </div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const pill = GlassActionPill.mount(el, {
   labels: { idle: 'Deploy release', loading: 'Deploying…', success: 'Deployed', error: 'Retry deploy' },
@@ -570,7 +759,7 @@ const pill = GlassActionPill.mount(el, {
 });
 // Programmatic control: pill.setState('loading'); pill.setState('success'); pill.reset();
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassActionPill
   labels={{ idle: 'Deploy release', loading: 'Deploying…', success: 'Deployed' }}
@@ -580,7 +769,7 @@ const pill = GlassActionPill.mount(el, {
 - **ARIA & UX Copy:** Max 1 per screen. Sets `aria-busy="true"` & `aria-disabled="true"` (preserving keyboard focus) during `loading` and announces state changes via `announce()` (`role="status"`).
 
 ### 4. Share — `GlassButtonGroup`
-- **shadcn slug:** `glass-button-group`
+- **React adapter slug:** `glass-button-group`
 - **Use for:** 2–5 closely related toolbar, segmented toggle, or split actions. Outer corners stay `rounded-full`; inner corners are `8px` (`2px` gap) and morph to `rounded-full` when active.
 - **Declarative HTML:**
 ```html
@@ -596,12 +785,12 @@ const pill = GlassActionPill.mount(el, {
   </button>
 </div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const group = GlassButtonGroup.mount(el, { mode: 'connected', selection: 'single', cohesion: true });
 el.addEventListener('change', (e) => console.log(e.detail.value));
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassButtonGroup
   aria-label="Text alignment"
@@ -617,7 +806,7 @@ el.addEventListener('change', (e) => console.log(e.detail.value));
 - **ARIA & UX Copy:** Uses `role="toolbar"` + `attachRovingTabindex` (`ArrowLeft`/`ArrowRight`/`Home`/`End`). Active icons shift `FILL 0 → 1`.
 
 ### 5. Travel — `GlassTabs` & `GlassLens`
-- **shadcn slug:** `glass-tabs` (includes both `GlassTabs` and standalone `GlassLens`)
+- **React adapter slug:** `glass-tabs` (includes both `GlassTabs` and standalone `GlassLens`)
 - **Use for:** Switching 2–5 views, ranges, or modes in place (`Day / Week / Month`) with a spring-driven refractive travelling clear glass lens (`GlassLens`) that stretches dynamically with glide velocity.
 - **Declarative HTML:**
 ```html
@@ -636,7 +825,7 @@ el.addEventListener('change', (e) => console.log(e.detail.value));
   </button>
 </div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const tabs = GlassTabs.mount(el, { activation: 'automatic' });
 el.addEventListener('change', (e) => console.log(e.detail.value));
@@ -644,7 +833,7 @@ el.addEventListener('change', (e) => console.log(e.detail.value));
 const lens = GlassLens.create({ container: trackEl });
 lens.moveTo(targetTabEl);
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassTabs
   aria-label="Timeframe"
@@ -660,7 +849,7 @@ lens.moveTo(targetTabEl);
 - **ARIA & UX Copy:** Full WAI-ARIA `tablist`/`tab`/`tabpanel` keyboard navigation (`ArrowLeft`/`ArrowRight`/`Home`/`End`). Keep tab labels 1–2 concise sentence-case words.
 
 ### 6. Tag — `GlassBadge`
-- **shadcn slug:** `glass-badge`
+- **React adapter slug:** `glass-badge`
 - **Use for:** Short sentence-case status indicators, selectable filter chips, dismissible tags, or tabular numeric counters.
 - **Declarative HTML:**
 ```html
@@ -669,8 +858,8 @@ lens.moveTo(targetTabEl);
   <span class="glg-badge-label">Live</span>
 </span>
 ```
-- **Vanilla ES:** `const badge = GlassBadge.mount(el, { variant: 'tonal', selectable: true, dismissible: true, glass: false });`
-- **React 19 JSX:**
+- **JavaScript:** `const badge = GlassBadge.mount(el, { variant: 'tonal', selectable: true, dismissible: true, glass: false });`
+- **React adapter:**
 ```tsx
 <GlassBadge variant="tertiary" dot>Live</GlassBadge>
 <GlassBadge variant="tonal" selectable selected={isPinned} onSelectedChange={setIsPinned}>Pinned</GlassBadge>
@@ -678,13 +867,13 @@ lens.moveTo(targetTabEl);
 - **ARIA & UX Copy:** Sentence case, 1–2 words max. Interactive filter chips render as `<button aria-pressed="true|false">` with visible dismiss button `aria-label="Remove <label>"`.
 
 ### 7. Confirm — `GlassSlideToConfirm`
-- **shadcn slug:** `glass-slide-to-confirm`
+- **React adapter slug:** `glass-slide-to-confirm`
 - **Use for:** High-stakes irreversible confirmation (`Slide to purge production cache`, `Slide to wire transfer`) using a magnifying clear glass lens thumb with elastic snap-back if released early.
 - **Declarative HTML:**
 ```html
 <div class="glg-slide-confirm" data-glg-component="slide-to-confirm" data-label="Slide to deploy" data-confirmed-label="Deployed"></div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const slide = GlassSlideToConfirm.mount(el, {
   label: 'Slide to deploy',
@@ -693,7 +882,7 @@ const slide = GlassSlideToConfirm.mount(el, {
   onConfirm: () => triggerDeploy(),
 });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassSlideToConfirm
   label="Slide to delete cluster"
@@ -705,7 +894,7 @@ const slide = GlassSlideToConfirm.mount(el, {
 - **ARIA & UX Copy:** Fully keyboard-operable (`Enter`/`Space` or `ArrowRight` / `End` to confirm) with screen-reader instructions and `announce()` status feedback.
 
 ### 8. Hold — `GlassCard` & `TonalCard`
-- **shadcn slug:** `glass-card` (exports both `GlassCard` and `TonalCard`)
+- **React adapter slug:** `glass-card` (exports both `GlassCard` and `TonalCard`)
 - **Use for:**
   - **`GlassCard`:** Hero KPI, media, or AI widgets floating **exclusively over rich backdrops, gradients, photography, or maps** (`[data-glg-backdrop]`).
   - **`TonalCard`:** Structured dashboards, tables, settings, and forms over tonal workspace canvases (**never glass**).
@@ -723,8 +912,8 @@ const slide = GlassSlideToConfirm.mount(el, {
   <p class="glg-body-medium">Clean M3 tonal elevation with zero backdrop-filter fatigue.</p>
 </section>
 ```
-- **Vanilla ES:** `GlassCard.mount(cardEl, { interactive: false })` and `TonalCard.mount(tonalEl, { level: 'lowest', interactive: true })`.
-- **React 19 JSX:**
+- **JavaScript:** `GlassCard.mount(cardEl, { interactive: false })` and `TonalCard.mount(tonalEl, { level: 'lowest', interactive: true })`.
+- **React adapter:**
 ```tsx
 <GlassCard variant="frosted" className="p-6">…</GlassCard>
 <TonalCard level="lowest" className="p-6">…</TonalCard>
@@ -736,35 +925,35 @@ const slide = GlassSlideToConfirm.mount(el, {
 ## Part B — Inputs & Controls (6 Verbs, 7 Components)
 
 ### 9. Flip — `GlassSwitch`
-- **shadcn slug:** `glass-switch`
+- **React adapter slug:** `glass-switch`
 - **Use for:** Immediate on/off binary settings (`Dark theme`, `Auto-save`) with a magnifying clear glass lens knob that stretches horizontally during pointer drag or toggle.
 - **Declarative HTML:**
 ```html
 <div class="glg-switch" data-glg-component="switch" data-label="Adaptive glass tone" data-checked="true"></div>
 ```
-- **Vanilla ES:** `const sw = GlassSwitch.mount(el, { label: 'Adaptive glass tone', checked: true, onChange: (checked) => {} });`
-- **React 19 JSX:**
+- **JavaScript:** `const sw = GlassSwitch.mount(el, { label: 'Adaptive glass tone', checked: true, onChange: (checked) => {} });`
+- **React adapter:**
 ```tsx
 <GlassSwitch label="Adaptive glass tone" checked={adaptive} onCheckedChange={setAdaptive} />
 ```
 - **ARIA & UX Copy:** Native checkbox or `role="switch"` with `aria-checked`, Space/Enter toggle, and visible `<label>` (never icon-only without label).
 
 ### 10. Tick — `GlassCheckbox`
-- **shadcn slug:** `glass-checkbox`
+- **React adapter slug:** `glass-checkbox`
 - **Use for:** Multi-select checklists and tri-state (`checked`, `unchecked`, `indeterminate`) table selection with animated SVG stroke draw and refractive press bloom.
 - **Declarative HTML:**
 ```html
 <div class="glg-checkbox" data-glg-component="checkbox" data-label="Include analytics export" data-indeterminate="false"></div>
 ```
-- **Vanilla ES:** `const cb = GlassCheckbox.mount(el, { label: 'Include analytics export', checked: false, indeterminate: false, onChange });`
-- **React 19 JSX:**
+- **JavaScript:** `const cb = GlassCheckbox.mount(el, { label: 'Include analytics export', checked: false, indeterminate: false, onChange });`
+- **React adapter:**
 ```tsx
 <GlassCheckbox label="Include analytics export" checked={checked} indeterminate={isPartial} onCheckedChange={setChecked} />
 ```
 - **ARIA & UX Copy:** `18px` visual box inside a `40px × 40px` touch target; syncs native `input.indeterminate` and `aria-checked="mixed"`.
 
 ### 11. Slide — `GlassSlider` & `GlassCounter`
-- **shadcn slugs:** `glass-slider`, `glass-counter`
+- **React adapter slugs:** `glass-slider`, `glass-counter`
 - **Use for:**
   - **`GlassSlider`:** Continuous numeric ranges (refraction, dispersion, volume) with a magnifying optical glass thumb, subtle velocity tilt, and floating tabular-nums value bubble.
   - **`GlassCounter`:** Stepped numeric quantities (seats, copies, zoom %) pairing `< 6px` cohesive liquid glass `-` / `+` buttons (`[data-glg-cohesion-item]`) with rolling tabular digits.
@@ -773,12 +962,12 @@ const slide = GlassSlideToConfirm.mount(el, {
 <div class="glg-slider" data-glg-component="slider" data-label="Rim dispersion" data-min="0" data-max="100" data-value="45" data-unit="%"></div>
 <div class="glg-counter" data-glg-component="counter" data-label="Team seats" data-min="1" data-max="50" data-value="8"></div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const slider = GlassSlider.mount(sliderEl, { min: 0, max: 100, step: 1, value: 45, label: 'Rim dispersion', onChange });
 const counter = GlassCounter.mount(counterEl, { min: 1, max: 50, step: 1, value: 8, label: 'Team seats', onChange });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassSlider label="Rim dispersion" min={0} max={100} value={dispersion} onValueChange={setDispersion} unit="%" />
 <GlassCounter label="Team seats" min={1} max={50} value={seats} onValueChange={setSeats} />
@@ -786,18 +975,18 @@ const counter = GlassCounter.mount(counterEl, { min: 1, max: 50, step: 1, value:
 - **ARIA & UX Copy:** `GlassSlider` exposes `role="slider"`, `aria-valuemin/max/now/valuetext`, Arrow/PageUp/PageDown/Home/End keys. `GlassCounter` uses `role="spinbutton"` + `tabular-nums` so digits never jitter horizontally.
 
 ### 12. Type — `GlassInput`
-- **shadcn slug:** `glass-input`
+- **React adapter slug:** `glass-input`
 - **Use for:** Single-line form text entry (`outlined` or `filled` M3 tonal style) with persistent visible label, organically budding droplet clear button, character count, and damped invalid `triggerShake()` feedback.
 - **Declarative HTML:**
 ```html
 <div class="glg-input-field" data-glg-component="input" data-label="Project name" data-placeholder="Q4 launch workspace" data-helper="Visible to invited collaborators" data-clearable="true"></div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const field = GlassInput.mount(el, { label: 'Project name', variant: 'outlined', clearable: true, onInput });
 field.setError('Project name must be at least 3 characters'); // triggers damped shake + aria-invalid
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassInput
   label="Project name"
@@ -812,13 +1001,13 @@ field.setError('Project name must be at least 3 characters'); // triggers damped
 - **ARIA & UX Copy:** Always render a visible `<label>` (never placeholder-only). Error state sets `aria-invalid="true"`, binds helper/error via `aria-describedby`, and pairs `--md-sys-color-error` with the `error` Material Symbol.
 
 ### 13. Search — `GlassSearch`
-- **shadcn slug:** `glass-search`
+- **React adapter slug:** `glass-search`
 - **Use for:** Primary `56px` Google Glass Search Pill in the Top App Bar with organically budding scope filter droplets and an elevated quick-results listbox.
 - **Declarative HTML:**
 ```html
 <div class="glg-search-root" data-glg-component="search" data-placeholder="Search files, people, and projects"></div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const search = GlassSearch.mount(el, {
   placeholder: 'Search files, people, and projects',
@@ -827,7 +1016,7 @@ const search = GlassSearch.mount(el, {
   onSelect: (item) => navigate(item),
 });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassSearch
   placeholder="Search files, people, and projects"
@@ -839,13 +1028,13 @@ const search = GlassSearch.mount(el, {
 - **ARIA & UX Copy:** Uses `role="search"` + combobox `aria-expanded` / `aria-activedescendant`, `ArrowUp`/`ArrowDown`/`Enter`/`Escape` keyboard selection, and `⌘K` / `/` shortcut support.
 
 ### 14. Roll — `GlassDateReel`
-- **shadcn slug:** `glass-date-reel`
+- **React adapter slug:** `glass-date-reel`
 - **Use for:** Momentum scroll-wheel date, time, or multi-column option picker featuring a central magnifying clear glass focal bar and crisp `tabular-nums`.
 - **Declarative HTML:**
 ```html
 <div class="glg-date-reel" data-glg-component="date-reel" data-title="Schedule release"></div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const reel = GlassDateReel.mount(el, {
   title: 'Schedule release',
@@ -853,7 +1042,7 @@ const reel = GlassDateReel.mount(el, {
   onChange: ({ date, formatted }) => console.log(formatted),
 });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassDateReel title="Schedule release" value={date} onValueChange={setDate} />
 ```
@@ -864,13 +1053,13 @@ const reel = GlassDateReel.mount(el, {
 ## Part C — Overlays & Transitions (8 Verbs, 10 Symbols)
 
 ### Shared Foundation — `GlassPopup`
-- **shadcn slug:** `glass-popup`
+- **React adapter slug:** `glass-popup`
 - **Use for:** The unified anchored overlay positioning engine powering `GlassSelect`, `GlassDropdownMenu`, `GlassPopover`, and `GlassMenu`. Automatically handles viewport flipping, collision clamping, spatial spring entrance from the anchor edge, `Escape` / outside-click dismiss, and optional **SDF `smin` liquid neck stretch** (`liquidNeck: true`) bridging the trigger pill and overlay surface.
-- **Vanilla ES:** `const popup = new GlassPopup(surfaceEl, { anchor: trigger, placement: 'bottom-start', liquidNeck: true });`
-- **React 19 JSX:** `<GlassPopup open={open} onOpenChange={setOpen} placement="bottom-start" liquidNeck trigger={…}>{…}</GlassPopup>`
+- **JavaScript:** `const popup = new GlassPopup(surfaceEl, { anchor: trigger, placement: 'bottom-start', liquidNeck: true });`
+- **React adapter:** `<GlassPopup open={open} onOpenChange={setOpen} placement="bottom-start" liquidNeck trigger={…}>{…}</GlassPopup>`
 
 ### 15. Choose — `GlassSelect`
-- **shadcn slug:** `glass-select`
+- **React adapter slug:** `glass-select`
 - **Use for:** Single-option selection from 5+ items with an animated SDF liquid neck stretching smoothly from the trigger pill into the `.glg-glass-overlay` listbox + typeahead search.
 - **Declarative HTML:**
 ```html
@@ -882,8 +1071,8 @@ const reel = GlassDateReel.mount(el, {
   </select>
 </div>
 ```
-- **Vanilla ES:** `const sel = GlassSelect.mount(el, { liquidNeck: true, onChange: (val) => {} });`
-- **React 19 JSX:**
+- **JavaScript:** `const sel = GlassSelect.mount(el, { liquidNeck: true, onChange: (val) => {} });`
+- **React adapter:**
 ```tsx
 <GlassSelect
   label="Deployment region"
@@ -899,7 +1088,7 @@ const reel = GlassDateReel.mount(el, {
 - **ARIA & UX Copy:** `role="combobox"` + `role="listbox"` + `role="option"` (`aria-selected`), typeahead filtering, `Escape` returns focus to trigger.
 
 ### 16. Command — `GlassDropdownMenu` & `GlassMenu`
-- **shadcn slugs:** `glass-dropdown-menu`, `glass-menu`
+- **React adapter slugs:** `glass-dropdown-menu`, `glass-menu`
 - **Use for:**
   - **`GlassDropdownMenu`:** Trigger-anchored command list (`Export PDF`, `Duplicate`, `Delete`) with leading Material Symbols, trailing muted shortcuts (`⌘D`), separators, checkbox/radio items, and destructive item styling.
   - **`GlassMenu`:** Right-click (`contextmenu`) or `Shift+F10` context menu and cascading hover/keyboard submenus (`ArrowRight` opens submenu, `ArrowLeft` closes).
@@ -916,12 +1105,12 @@ const reel = GlassDateReel.mount(el, {
   </div>
 </div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const dd = GlassDropdownMenu.mount(dropdownEl, { onSelect: (item) => {} });
 const ctx = GlassMenu.create({ mode: 'context', target: canvasEl, items: [ /* supports children: [...] submenus */ ] });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassDropdownMenu
   trigger={<GlassButton variant="tonal">Actions</GlassButton>}
@@ -938,7 +1127,7 @@ const ctx = GlassMenu.create({ mode: 'context', target: canvasEl, items: [ /* su
 - **ARIA & UX Copy:** `role="menu"`, `role="menuitem"`, roving focus (`ArrowUp`/`ArrowDown`/`Home`/`End`), sentence-case verb commands.
 
 ### 17. Unfold — `GlassPopover`
-- **shadcn slug:** `glass-popover`
+- **React adapter slug:** `glass-popover`
 - **Use for:** Rich contextual panels anchored to a button (optics settings, collaborator details, mini-forms) that remain lightweight compared to a blocking modal dialog.
 - **Declarative HTML:**
 ```html
@@ -950,8 +1139,8 @@ const ctx = GlassMenu.create({ mode: 'context', target: canvasEl, items: [ /* su
   </div>
 </div>
 ```
-- **Vanilla ES:** `const pop = GlassPopover.mount(el, { placement: 'bottom-end', liquidNeck: false });`
-- **React 19 JSX:**
+- **JavaScript:** `const pop = GlassPopover.mount(el, { placement: 'bottom-end', liquidNeck: false });`
+- **React adapter:**
 ```tsx
 <GlassPopover
   placement="bottom-end"
@@ -964,7 +1153,7 @@ const ctx = GlassMenu.create({ mode: 'context', target: canvasEl, items: [ /* su
 - **ARIA & UX Copy:** Manages focus cleanly on open, dismisses on `Escape` or outside click, and returns focus to trigger.
 
 ### 18. Rise — `GlassDialog`
-- **shadcn slug:** `glass-dialog`
+- **React adapter slug:** `glass-dialog`
 - **Use for:** Focused modal decisions or short forms (`28px` `.glg-glass-overlay` + `--md-sys-color-scrim`).
 - **Google M3 Ergonomics (Non-Negotiable):**
   - Actions align **trailing-right** (`justify-content: flex-end; gap: 8px`).
@@ -984,7 +1173,7 @@ const ctx = GlassMenu.create({ mode: 'context', target: canvasEl, items: [ /* su
   </div>
 </div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const result = await GlassDialog.confirm({
   title: 'Delete “Q4 roadmap”?',
@@ -994,7 +1183,7 @@ const result = await GlassDialog.confirm({
   destructive: true,
 });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 <GlassDialog
   open={open}
@@ -1010,7 +1199,7 @@ const result = await GlassDialog.confirm({
 - **ARIA & UX Copy:** Uses `createFocusTrap` from `a11y.js`, `aria-modal="true"`, `role="dialog"` (or `alertdialog` when destructive), restores focus on close.
 
 ### 19. Expand — `GlassAccordion`
-- **shadcn slug:** `glass-accordion`
+- **React adapter slug:** `glass-accordion`
 - **Use for:** Progressive disclosure FAQ, release notes, or inspector sections whose active card physically **parts away** from neighbors and morphs from M3 tonal surface into elevated frosted glass.
 - **Declarative HTML:**
 ```html
@@ -1021,8 +1210,8 @@ const result = await GlassDialog.confirm({
   </div>
 </div>
 ```
-- **Vanilla ES:** `const acc = GlassAccordion.mount(el, { multiple: false });`
-- **React 19 JSX:**
+- **JavaScript:** `const acc = GlassAccordion.mount(el, { multiple: false });`
+- **React adapter:**
 ```tsx
 <GlassAccordion
   multiple={false}
@@ -1034,13 +1223,13 @@ const result = await GlassDialog.confirm({
 - **ARIA & UX Copy:** `aria-expanded` + `aria-controls` on button headers, `ArrowUp`/`ArrowDown`/`Home`/`End` header focus cycling.
 
 ### 20. Arrive — `GlassToaster` (React: `GlassToaster` + `useToast`)
-- **shadcn slug:** `glass-toaster`
+- **React adapter slug:** `glass-toaster`
 - **Use for:** Low-friction confirmation of completed actions (`Draft saved`, `Archived · Undo`) rendered as an inverse/frosted glass stacking queue that fans out on hover, supports swipe-to-dismiss, and triggers an ultra-subtle `triggerPageLean()` on `[data-glg-page-shell]` (disabled automatically under `prefers-reduced-motion`).
 - **Declarative HTML:**
 ```html
 <div class="glg-toaster" data-glg-component="toaster" data-glg-position="bottom-start" data-glg-tone="inverse"></div>
 ```
-- **Vanilla ES:**
+- **JavaScript:**
 ```js
 const toaster = GlassToaster.getDefault({ position: 'bottom-start', tone: 'inverse' });
 toaster.toast({
@@ -1050,7 +1239,7 @@ toaster.toast({
   onAction: () => restoreWorkspace(),
 });
 ```
-- **React 19 JSX:**
+- **React adapter:**
 ```tsx
 const { toast } = useToast();
 toast({ title: 'Workspace archived', actionLabel: 'Undo', onAction: restoreWorkspace });
@@ -1058,7 +1247,7 @@ toast({ title: 'Workspace archived', actionLabel: 'Undo', onAction: restoreWorks
 - **ARIA & UX Copy:** Uses `role="status"` (`aria-live="polite"`), or `role="alert"` for error toasts (which do not auto-dismiss while requiring action).
 
 ### 21. Browse — `GlassCarousel`
-- **shadcn slug:** `glass-carousel`
+- **React adapter slug:** `glass-carousel`
 - **Use for:** Spring-snapping horizontal card or media gallery with touch/pointer swipe momentum, clear optical glass previous/next controls, and pill-lens dot indicators.
 - **Declarative HTML:**
 ```html
@@ -1071,20 +1260,19 @@ toast({ title: 'Workspace archived', actionLabel: 'Undo', onAction: restoreWorks
   </div>
 </div>
 ```
-- **Vanilla ES:** `const carousel = GlassCarousel.mount(el, { loop: true, slidesPerView: 1, onSlide: (idx) => {} });`
-- **React 19 JSX:**
+- **JavaScript:** `const carousel = GlassCarousel.mount(el, { loop: true, slidesPerView: 1, onSlide: (idx) => {} });`
+- **React adapter:**
 ```tsx
 <GlassCarousel loop aria-label="Featured templates" slides={slides} />
 ```
 - **ARIA & UX Copy:** `aria-roledescription="carousel"`, keyboard `ArrowLeft`/`ArrowRight` navigation, labelled Previous/Next buttons, and tabular slide announcements.
 
 ### 22. Sweep — `sweepPage`
-- **shadcn slug:** `sweep-page`
+- **React adapter slug:** `sweep-page`
 - **Use for:** Expressive 4-color Google Blue/Red/Yellow/Green (`#1A73E8`, `#D93025`, `#F9AB00`, `#188038`) translucent liquid-glass veil transition across route, workspace, or theme switches, invoking `onMidpoint()` at peak veil coverage.
-- **Vanilla ES & React 19:**
+- **JavaScript (any stack):**
 ```js
 import { sweepPage } from './resources/components/index.js';
-// (or from '@/components/google-liquid-glass' in React 19)
 
 await sweepPage({
   direction: 'left-to-right', // 'left-to-right' | 'right-to-left' | 'top-to-bottom' | 'bottom-to-top'
@@ -1099,7 +1287,7 @@ await sweepPage({
 
 ---
 
-## 6. Google Workspace Layout Patterns (`skills/google-liquid-glass/references/layout-patterns.md`)
+## 8. Google Workspace Layout Patterns (`skills/google-liquid-glass/references/layout-patterns.md`)
 
 # Layout & Screen Architecture — Google Liquid Glass
 
@@ -1240,12 +1428,14 @@ If an ancestor container wrapping glass controls (such as `.app-shell`, `.hero-b
 - `transform: translateZ(0);` (or any non-`none` `transform` / `filter` / `will-change: transform`)
 - `opacity: 0.99;` (any `< 1`)
 
-then all glass elements inside it are **trapped at `z-index: 0` — underneath the `z-index: 1` WebGL2 canvas**! The refracted lens will draw *over* the button's text and icons, washing them out.
+then the glass inside it is **trapped below the canvas**. To keep the label readable, the engine drops that element to a simpler per-element lens, sets `data-glg-fallback="trapped"`, and warns in the console. You lose rim refraction, liquid merging, and pointer light, so the quality audit fails it.
+
+Glass that floats above other glass (a sticky bar or dock with a `z-index` above 2) also renders per element, because it has to refract the controls scrolling beneath it. That is expected and passes.
 
 **Required Rules:**
 1. Keep layout containers, hero stage wrappers, and section grids **stacking-context-free** (`z-index: auto`, no `isolation: isolate`, no gratuitous `transform`/`opacity`).
 2. Mark floating overlays that must sit above `z-index: 2` controls with `data-glg-surface="overlay"` (handled automatically by `GlassPopup`, `GlassSelect`, `GlassDialog`, `GlassPopover`, `GlassMenu`, `GlassDropdownMenu`)—they retain high-frost CSS backdrop-filter above `z: 2` while WebGL2 still renders SDF liquid necks seamlessly.
-3. Never nest a registered glass surface inside another registered glass surface (`glass-on-glass`). `initGoogleLiquidGlass()` automatically skips nested glass descendants unless explicitly overridden, and `tokens.css` strips double `backdrop-filter`.
+3. Never nest a registered glass surface inside another registered glass surface (`glass-on-glass`). `initGoogleLiquidGlass()` and `mountGlass()` automatically skip nested glass descendants unless explicitly overridden, and `tokens.css` strips double `backdrop-filter`.
 
 ---
 
@@ -1275,7 +1465,7 @@ Because our optical engine supports real SDF smooth-min (`smin`) liquid melting 
 
 Clear optical glass (`.glg-glass-clear`, `.glg-btn-glass`, `GlassCard`) needs visual energy behind it so Snell refraction, rim chromatic dispersion, and ambient neighbor color mirroring read immediately:
 
-1. **Tag rich visual stages with `data-glg-backdrop`:** The live DOM backdrop snapshotter (`backdrop-snapshot.js`) captures underlying CSS `linear-gradient` / `radial-gradient` / `conic-gradient`, `<img>`, `<canvas>`, `<svg>`, and `[data-glg-backdrop]` blocks (excluding glass surfaces themselves) into the WebGL2 backdrop texture.
+1. **Tag rich visual stages with `data-glg-backdrop`:** The live DOM backdrop snapshotter (`backdrop-snapshot.js`) captures CSS backgrounds, `<img>`, `<canvas>`, `<video>`, `<svg>`, and text (excluding glass surfaces themselves) into the WebGL2 backdrop texture.
 2. **Design Google-palette chromatic backdrops:** Blend expressive Google Blue (`#1A73E8`), Indigo (`#6555EB`), Teal (`#00897B`), Emerald (`#188038`), or warm Amber/Coral light washes with crisp geometric shapes or photography so bevel refraction visibly bends lines along the glass edge while the flat center stays calm and readable.
 3. **Let adaptive tone protect contrast:** Do not hardcode white or black text on clear glass over dynamic imagery—leave `adaptiveTone: true` (default) so the engine updates `[data-glg-tone="light|dark"]` automatically for WCAG AA `≥ 4.5:1` contrast.
 4. **Over flat tonal sheets:** Skip clear glass and reach for `GlassButton` (`variant="filled"` or `variant="tonal"`) and `TonalCard`.
@@ -1300,7 +1490,7 @@ Clear optical glass (`.glg-glass-clear`, `.glg-btn-glass`, `GlassCard`) needs vi
 
 ---
 
-## 7. React 19 + Tailwind v4 Barrel Exports (`registry/react/google-liquid-glass/index.ts`)
+## 9. Optional React Adapter Exports (`registry/react/google-liquid-glass/index.ts`)
 
 ```ts
 'use client';
@@ -1454,11 +1644,11 @@ export {
 
 ---
 
-## 8. Complete shadcn Registry Catalog (`registry/r/*.json`)
+## 10. Complete shadcn Registry Catalog (`registry/r/*.json`)
 
 ### `tokens` — Google Liquid Glass Tokens & SVG Bevels
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/tokens.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json
 - **Type:** `registry:style`
 - **Description:** Material 3 Google Blue light/dark tonal tokens, optical tier hooks, dual-family spring tokens, and calibrated SDF SVG refraction filters.
 - **Registry Dependencies:** none
@@ -1466,271 +1656,271 @@ export {
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` in your global stylesheet before component styles.
 
 ### `core` — Google Liquid Glass Core Engine & React 19 Provider
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/core.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/core.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json
 - **Type:** `registry:lib`
 - **Description:** Zero-dependency Tier 1 WebGL2 SDF lens engine (0% idle GPU), live DOM backdrop snapshotter, Tier 2/3 fallbacks, fluid spring physics, OKLCH Dynamic Color generator, shared a11y core, GlassProvider, GlassSurface, and GlassCohesionGroup.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/core/a11y.js`, `lib/google-liquid-glass/core/backdrop-snapshot.js`, `lib/google-liquid-glass/core/dynamic-color.js`, `lib/google-liquid-glass/core/physics.js`, `lib/google-liquid-glass/core/svg-sdf-fallback.js`, `lib/google-liquid-glass/core/webgl-engine.js`, `lib/google-liquid-glass/core/index.js`, `lib/google-liquid-glass/glass-motion.js`, `components/google-liquid-glass/provider.tsx`, `components/google-liquid-glass/glass-surface.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/core/css-backdrop-paint.js`, `lib/google-liquid-glass/core/index.d.ts`, `lib/google-liquid-glass/components/component.d.ts`, `lib/google-liquid-glass/core/a11y.js`, `lib/google-liquid-glass/core/backdrop-snapshot.js`, `lib/google-liquid-glass/core/dynamic-color.js`, `lib/google-liquid-glass/core/physics.js`, `lib/google-liquid-glass/core/svg-sdf-fallback.js`, `lib/google-liquid-glass/core/webgl-engine.js`, `lib/google-liquid-glass/core/index.js`, `lib/google-liquid-glass/glass-motion.js`, `components/google-liquid-glass/provider.tsx`, `components/google-liquid-glass/glass-surface.tsx`
 - **Usage:** Wrap your app root with `<GlassProvider preset="fluid" tier="auto">` from `@/components/google-liquid-glass/provider` and import `@/lib/google-liquid-glass/tokens.css`.
 
 ### `actions` — Google Liquid Glass Actions & Navigation Bundle
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/actions.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/actions.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/actions.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/actions.json
 - **Type:** `registry:ui`
 - **Description:** All 10 Actions & Navigation components (8 verbs): GlassButton, GlassFAB, GlassActionPill, GlassButtonGroup, GlassTabs, GlassLens, GlassBadge, GlassSlideToConfirm, GlassCard, and TonalCard.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import React components from `@/components/google-liquid-glass/actions`.
 
 ### `inputs` — Google Liquid Glass Inputs & Controls Bundle
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/inputs.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/inputs.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/inputs.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/inputs.json
 - **Type:** `registry:ui`
 - **Description:** All 7 Inputs & Controls components (6 verbs): GlassSwitch, GlassCheckbox, GlassSlider, GlassCounter, GlassInput, GlassSearch, and GlassDateReel.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import React components from `@/components/google-liquid-glass/inputs`.
 
 ### `overlays` — Google Liquid Glass Overlays & Transitions Bundle
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/overlays.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/overlays.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/overlays.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/overlays.json
 - **Type:** `registry:ui`
 - **Description:** All Overlays & Transitions (8 verbs): GlassPopup, GlassSelect, GlassDropdownMenu, GlassPopover, GlassMenu, GlassDialog, GlassAccordion, GlassToaster + useToast, GlassCarousel, and 4-color Google sweepPage.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import React components from `@/components/google-liquid-glass/overlays`.
 
 ### `all` — Google Liquid Glass Complete 22-Verb Kit
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/all.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/all.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/all.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/all.json
 - **Type:** `registry:block`
 - **Description:** Installs the complete Google Liquid Glass design system: optical WebGL2/SVG/CSS engine, fluid physics, Dynamic Color, shared a11y core, tokens, all 22 verbs / 25 components, and unified React 19 barrel.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/tokens.json`, `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/actions.json`, `https://kiarashahmadi.github.io/kas-design/r/inputs.json`, `https://kiarashahmadi.github.io/kas-design/r/overlays.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/index.js`, `lib/google-liquid-glass/components/components.css`, `components/google-liquid-glass/index.ts`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/actions.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/inputs.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/overlays.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/index.d.ts`, `lib/google-liquid-glass/components/index.js`, `lib/google-liquid-glass/components/components.css`, `components/google-liquid-glass/index.ts`
 - **Usage:** Import `@/lib/google-liquid-glass/components/components.css` in your global stylesheet, wrap your app in `<GlassProvider>`, and import any component from `@/components/google-liquid-glass`.
 
 ### `glass-button` — GlassButton
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-button.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-button.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-button.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-button.json
 - **Type:** `registry:ui`
 - **Description:** Single action or CTA link across Material 3 + optical glass emphasis tiers (clear, tinted, filled, tonal, outlined, text, error) with pill-to-squircle morphing and fluid physics.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassButton }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-fab` — GlassFAB
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-fab.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-fab.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-fab.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-fab.json
 - **Type:** `registry:ui`
 - **Description:** Primary screen creation action (56px squircle with 16px radius or Extended FAB pill with collapse-on-scroll) in tinted primary-container optical glass.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassFAB }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-action-pill` — GlassActionPill
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-action-pill.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-action-pill.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-action-pill.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-action-pill.json
 - **Type:** `registry:ui`
 - **Description:** Single hero async commit pill (idle -> loading -> success | error) with real WebGL2 SDF smooth-min droplet merge and ARIA live status announcements.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassActionPill }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-button-group` — GlassButtonGroup
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-button-group.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-button-group.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-button-group.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-button-group.json
 - **Type:** `registry:ui`
 - **Description:** Connected segmented toolbar or split-button group (2–5 related actions) with outer full and morphing inner corners, cohesion linking, and roving keyboard navigation.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassButtonGroup }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-tabs` — GlassTabs & GlassLens
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-tabs.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-tabs.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-tabs.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-tabs.json
 - **Type:** `registry:ui`
 - **Description:** Switch 2–5 views or timeframes in place with a spring-driven clear refractive travelling glass lens and velocity-coupled liquid stretch.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassTabs, GlassLens }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-badge` — GlassBadge
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-badge.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-badge.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-badge.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-badge.json
 - **Type:** `registry:ui`
 - **Description:** Concise sentence-case status badge, selectable/dismissible 8px filter chip, or tabular numeric counter pill (99+ cap) with optional clear optical glass.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassBadge }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-slide-to-confirm` — GlassSlideToConfirm
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-slide-to-confirm.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-slide-to-confirm.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-slide-to-confirm.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-slide-to-confirm.json
 - **Type:** `registry:ui`
 - **Description:** High-stakes drag-to-confirm track with magnifying clear refractive glass lens thumb, spring snap-back below threshold, and accessible keyboard slider contract.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassSlideToConfirm }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-card` — GlassCard & TonalCard
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-card.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-card.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-card.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-card.json
 - **Type:** `registry:ui`
 - **Description:** Optical refractive GlassCard (with automatic nested glass-on-glass downgrade) for vivid backdrops, paired with Material 3 TonalCard for structured workspace data.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/actions.d.ts`, `lib/google-liquid-glass/components/actions.js`, `lib/google-liquid-glass/components/actions.css`, `components/google-liquid-glass/actions.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/actions.css`, then import `{ GlassCard, TonalCard }` from `@/components/google-liquid-glass/actions`.
 
 ### `glass-switch` — GlassSwitch
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-switch.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-switch.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-switch.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-switch.json
 - **Type:** `registry:ui`
 - **Description:** Immediate binary toggle (`role="switch"`) with drag-to-toggle support and a stretchable magnifying clear refractive lens knob.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassSwitch }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-checkbox` — GlassCheckbox
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-checkbox.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-checkbox.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-checkbox.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-checkbox.json
 - **Type:** `registry:ui`
 - **Description:** Checked, unchecked, and indeterminate (`aria-checked="mixed"`) selection control with morphing tonal border, animated SVG stroke, and refractive press bloom.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassCheckbox }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-slider` — GlassSlider
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-slider.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-slider.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-slider.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-slider.json
 - **Type:** `registry:ui`
 - **Description:** Continuous range slider (`role="slider"`) with magnifying clear refractive lens thumb, velocity-tilting floating value bubble, and optional step ticks.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassSlider }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-counter` — GlassCounter
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-counter.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-counter.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-counter.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-counter.json
 - **Type:** `registry:ui`
 - **Description:** Stepped numeric counter (`role="spinbutton"`) with rolling tabular-nums digits, < 6px cohesive glass buttons (`attachCohesionGroup`), and elastic min/max bounce.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassCounter }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-input` — GlassInput
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-input.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-input.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-input.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-input.json
 - **Type:** `registry:ui`
 - **Description:** Material 3 outlined/filled text field with floating label, budding clear droplet clear button (`linkGlassPair`), and damped horizontal invalid shake.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassInput }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-search` — GlassSearch
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-search.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-search.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-search.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-search.json
 - **Type:** `registry:ui`
 - **Description:** 56px Google search pill (`role="combobox"`) with organically budding scope-chip droplets and quick-result listbox supporting sync/async queries.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassSearch }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-date-reel` — GlassDateReel
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-date-reel.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-date-reel.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-date-reel.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-date-reel.json
 - **Type:** `registry:ui`
 - **Description:** Momentum scroll-wheel date, time, and custom-column picker with central magnifying clear glass lens bar, tabular-nums, and 0% idle RAF spring snap.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/inputs.d.ts`, `lib/google-liquid-glass/components/inputs.js`, `lib/google-liquid-glass/components/inputs.css`, `components/google-liquid-glass/inputs.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/inputs.css`, then import `{ GlassDateReel }` from `@/components/google-liquid-glass/inputs`.
 
 ### `glass-popup` — GlassPopup
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-popup.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-popup.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-popup.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-popup.json
 - **Type:** `registry:ui`
 - **Description:** Unified anchored floating overlay engine with 12 placements, collision flip + viewport shift, Escape/outside dismiss, focus restore, and SDF liquid neck stretch.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassPopup }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-select` — GlassSelect
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-select.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-select.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-select.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-select.json
 - **Type:** `registry:ui`
 - **Description:** Single-option combobox/listbox built on GlassPopup with SDF liquid neck bridge connecting trigger pill to options list and buffered typeahead.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassSelect }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-dropdown-menu` — GlassDropdownMenu
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-dropdown-menu.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-dropdown-menu.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-dropdown-menu.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-dropdown-menu.json
 - **Type:** `registry:ui`
 - **Description:** Anchored command dropdown menu (`role="menu"`) with icons, keyboard shortcuts, checkbox/radio items, destructive styling, and roving keyboard navigation.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassDropdownMenu }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-popover` — GlassPopover
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-popover.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-popover.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-popover.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-popover.json
 - **Type:** `registry:ui`
 - **Description:** Contextual high-frost glass floating panel for rich controls, details, and focused mini-forms with optional header, close button, and focus trap.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassPopover }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-menu` — GlassMenu
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-menu.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-menu.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-menu.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-menu.json
 - **Type:** `registry:ui`
 - **Description:** Right-click / Shift+F10 context menu and cascading submenus with hover-intent timing, ArrowRight/ArrowLeft navigation, and clean dismissal.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassMenu }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-dialog` — GlassDialog
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-dialog.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-dialog.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-dialog.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-dialog.json
 - **Type:** `registry:ui`
 - **Description:** Focused 28px high-frost modal dialog + scrim with keyboard focus trap and strict Google Material 3 trailing-right sentence-case action verbs.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassDialog }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-accordion` — GlassAccordion
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-accordion.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-accordion.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-accordion.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-accordion.json
 - **Type:** `registry:ui`
 - **Description:** Progressive disclosure stack whose expanded tonal card parts apart and morphs into elevated optical frosted glass with spring height animation.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassAccordion }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-toaster` — GlassToaster & useToast
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-toaster.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-toaster.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-toaster.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-toaster.json
 - **Type:** `registry:ui`
 - **Description:** Stacking inverse/frosted glass notification queue with hover fan-out, timer pause, swipe-to-dismiss, Undo action, error persistence, subtle page-lean, and React useToast hook.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassToaster, useToast }` from `@/components/google-liquid-glass/overlays`.
 
 ### `glass-carousel` — GlassCarousel
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-carousel.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/glass-carousel.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-carousel.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-carousel.json
 - **Type:** `registry:ui`
 - **Description:** Spring-snapping horizontal card carousel with pointer momentum drag, edge rubber-band, clear optical glass nav controls, and pill-lens indicators.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ GlassCarousel }` from `@/components/google-liquid-glass/overlays`.
 
 ### `sweep-page` — sweepPage
-- **Install:** `npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/sweep-page.json`
-- **URL:** https://kiarashahmadi.github.io/kas-design/r/sweep-page.json
+- **Install:** `npx shadcn@latest add https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/sweep-page.json`
+- **URL:** https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/sweep-page.json
 - **Type:** `registry:ui`
 - **Description:** Four-color Google Blue/Red/Yellow/Green translucent optical glass veil transition calling `onMidpoint()` at peak coverage, with instant crossfade under reduced motion.
-- **Registry Dependencies:** `https://kiarashahmadi.github.io/kas-design/r/core.json`, `https://kiarashahmadi.github.io/kas-design/r/tokens.json`
-- **Installed Targets:** `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
+- **Registry Dependencies:** `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json`, `https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json`
+- **Installed Targets:** `lib/google-liquid-glass/components/overlays.d.ts`, `lib/google-liquid-glass/components/overlays.js`, `lib/google-liquid-glass/components/overlays.css`, `components/google-liquid-glass/overlays.tsx`
 - **Usage:** Import `@/lib/google-liquid-glass/tokens.css` and `@/lib/google-liquid-glass/components/overlays.css`, then import `{ sweepPage }` from `@/components/google-liquid-glass/overlays`.

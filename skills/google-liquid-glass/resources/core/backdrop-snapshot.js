@@ -1,19 +1,31 @@
 /**
  * Google Liquid Glass — Live DOM Backdrop Snapshotter
  *
- * Zero-dependency viewport compositor that captures visible underlying page visuals
- * (backgrounds, CSS linear/radial/conic gradients, <img>, <canvas>, <svg>, colored blocks,
- * and backdrop typography — excluding glass surfaces themselves) into an offscreen 2D canvas
- * for WebGL2 Snell refraction and ambient neighbor rim sampling.
+ * Zero-dependency viewport compositor that paints what is really behind the glass (CSS backgrounds,
+ * <img>, <canvas>, <video> frames, <svg>, pseudo-elements, borders, blurred and masked shapes, and
+ * text — excluding glass surfaces themselves) into an offscreen 2D canvas for WebGL2 Snell
+ * refraction and ambient neighbor rim sampling. CSS painting lives in `css-backdrop-paint.js`.
  */
 
 import { rgbToHex } from './dynamic-color.js';
+import {
+  applyClipPath,
+  applyMask,
+  boxFor,
+  maskImageOf,
+  paintBackground,
+  paintBorder,
+  resolveCssColor,
+  resolveRadii,
+  splitTopLevel,
+  traceBox,
+} from './css-backdrop-paint.js';
 
 const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
 
 const GLASS_SKIP_SELECTOR = [
   '[data-glg-engine-canvas]',
-  '[data-glg-surface]',
+  '[data-glg-surface]:not([data-glg-surface="off"])',
   '[data-glg-webgl-active="true"]',
   '[data-glg-backdrop-ignore]',
   '.glg-glass-clear',
@@ -28,8 +40,30 @@ const GLASS_SKIP_SELECTOR = [
   '.glg-ripple-wave',
 ].join(',');
 
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'HEAD', 'TITLE']);
+
 const COMPLEX_SVG_SELECTOR =
-  'defs, linearGradient, radialGradient, filter, image, text, use, clipPath, mask, pattern, foreignObject';
+  'defs, linearGradient, radialGradient, filter, image, text, use, clipPath, mask, pattern, foreignObject, g[transform], [style*="transform"]';
+
+// Presentation properties that must be baked into a serialized <svg> (stylesheets do not travel)
+const SVG_STYLE_PROPS = [
+  'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
+  'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'color', 'stop-color',
+  'stop-opacity', 'font-family', 'font-size', 'font-weight', 'letter-spacing', 'text-anchor',
+  'display', 'visibility', 'mix-blend-mode',
+];
+
+// Farthest a lens reaches sideways for its backdrop: maximum bend plus frost radius
+const REFRACTION_REACH_PX = 32;
+
+const px = (v) => parseFloat(v) || 0;
+
+const warned = new Set();
+function warnOnce(key, message) {
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.warn(`[Google Liquid Glass] ${message}`);
+}
 
 function isComplexSvg(svgEl, w, h) {
   if (w <= 32 && h <= 32) {
@@ -54,407 +88,298 @@ function isGlassOnlyMutation(mutation) {
   );
 }
 
-// ── Color & CSS Gradient Parsing ─────────────────────────────────────────────
+// ── Transforms ───────────────────────────────────────────────────────────────
 
-const COLOR_SCRATCH = new Map();
+const multiply = (m, n) => [
+  m[0] * n[0] + m[2] * n[1],
+  m[1] * n[0] + m[3] * n[1],
+  m[0] * n[2] + m[2] * n[3],
+  m[1] * n[2] + m[3] * n[3],
+];
 
-function parseCssColor(raw) {
-  if (!raw || raw === 'transparent' || raw === 'none') return [0, 0, 0, 0];
-  const cached = COLOR_SCRATCH.get(raw);
-  if (cached) return cached;
+const isIdentity = (m) =>
+  Math.abs(m[0] - 1) < 1e-3 && Math.abs(m[1]) < 1e-3 && Math.abs(m[2]) < 1e-3 && Math.abs(m[3] - 1) < 1e-3;
 
-  const rgbaMatch = raw.match(
-    /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i
-  );
-  if (rgbaMatch) {
-    let a = 1;
-    if (rgbaMatch[4] !== undefined) {
-      a = rgbaMatch[4].endsWith('%') ? parseFloat(rgbaMatch[4]) / 100 : parseFloat(rgbaMatch[4]);
+/** Linear part `[a, b, c, d]` of an element's own rotate/scale/transform, or null when upright. */
+function ownLinear(cs) {
+  let out = null;
+  if (cs.rotate && cs.rotate !== 'none') {
+    const parts = cs.rotate.split(/\s+/);
+    const zAxis = parts.length === 1 || parts[0] === 'z' || (parts.length === 4 && parts[2] !== '0');
+    const deg = parseFloat(parts[parts.length - 1]);
+    if (zAxis && deg) {
+      const r = (deg * Math.PI) / 180;
+      out = [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r)];
     }
-    const out = [
-      Math.round(parseFloat(rgbaMatch[1])),
-      Math.round(parseFloat(rgbaMatch[2])),
-      Math.round(parseFloat(rgbaMatch[3])),
-      Number.isFinite(a) ? a : 1,
-    ];
-    if (COLOR_SCRATCH.size < 256) COLOR_SCRATCH.set(raw, out);
-    return out;
   }
-
-  const hexMatch = raw.trim().match(/^#([0-9a-f]{3,8})$/i);
-  if (hexMatch) {
-    const h = hexMatch[1];
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let a = 1;
-    if (h.length === 3 || h.length === 4) {
-      r = parseInt(h[0] + h[0], 16);
-      g = parseInt(h[1] + h[1], 16);
-      b = parseInt(h[2] + h[2], 16);
-      if (h.length === 4) a = parseInt(h[3] + h[3], 16) / 255;
-    } else if (h.length === 6 || h.length === 8) {
-      r = parseInt(h.slice(0, 2), 16);
-      g = parseInt(h.slice(2, 4), 16);
-      b = parseInt(h.slice(4, 6), 16);
-      if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
-    }
-    const out = [r, g, b, a];
-    if (COLOR_SCRATCH.size < 256) COLOR_SCRATCH.set(raw, out);
-    return out;
+  if (cs.scale && cs.scale !== 'none') {
+    const [sx, sy = sx] = cs.scale.split(/\s+/).map(Number);
+    if (Number.isFinite(sx) && Number.isFinite(sy)) out = multiply(out || [1, 0, 0, 1], [sx, 0, 0, sy]);
   }
-
-  return [0, 0, 0, 0];
+  if (cs.transform && cs.transform !== 'none') {
+    const v = (cs.transform.match(/-?[\d.]+(?:e[-+]?\d+)?/g) || []).map(Number);
+    const m = cs.transform.startsWith('matrix3d') ? [v[1], v[2], v[5], v[6]] : v.slice(0, 4);
+    if (cs.transform.startsWith('matrix3d')) v.shift(); // drop the "3" captured from "matrix3d"
+    if (m.length === 4 && m.every(Number.isFinite)) out = multiply(out || [1, 0, 0, 1], m);
+  }
+  return out && !isIdentity(out) ? out : null;
 }
 
-function splitTopLevelCommas(str) {
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < str.length; i += 1) {
-    const ch = str[i];
-    if (ch === '(') depth += 1;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (ch === ',' && depth === 0) {
-      parts.push(str.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  const tail = str.slice(start).trim();
-  if (tail) parts.push(tail);
-  return parts;
+/** Untransformed border-box size of a rendered box (element or pseudo-element). */
+function layoutSize(cs, fallback) {
+  const w = parseFloat(cs.width);
+  const h = parseFloat(cs.height);
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return fallback;
+  if (cs.boxSizing === 'border-box') return { w, h };
+  return {
+    w: w + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth),
+    h: h + px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth),
+  };
 }
 
-function parseColorStops(tokens) {
-  const stops = [];
-  for (let i = 0; i < tokens.length; i += 1) {
-    const token = tokens[i].trim();
-    if (!token) continue;
-    // Separate color expression from optional trailing percentage/length stop(s).
-    const match = token.match(/^(.*?)(?:\s+(-?[\d.]+%|-?[\d.]+px))(?:\s+(-?[\d.]+%|-?[\d.]+px))?$/);
-    const color = (match ? match[1] : token).trim();
-    if (!color) continue;
-    let offset = null;
-    if (match && match[2] && match[2].endsWith('%')) {
-      offset = Math.max(0, Math.min(1, parseFloat(match[2]) / 100));
-    }
-    stops.push({ color, offset });
-    if (match && match[3] && match[3].endsWith('%')) {
-      stops.push({ color, offset: Math.max(0, Math.min(1, parseFloat(match[3]) / 100)) });
-    }
-  }
-  if (!stops.length) return [];
-  if (stops[0].offset === null) stops[0].offset = 0;
-  if (stops[stops.length - 1].offset === null) stops[stops.length - 1].offset = 1;
+// ── Image, SVG & Text Painting ───────────────────────────────────────────────
 
-  // Fill evenly for missing intermediate stops.
-  for (let i = 1; i < stops.length - 1; i += 1) {
-    if (stops[i].offset === null) {
-      let nextIdx = i + 1;
-      while (nextIdx < stops.length && stops[nextIdx].offset === null) nextIdx += 1;
-      const prevOff = stops[i - 1].offset;
-      const nextOff = stops[nextIdx].offset;
-      const step = (nextOff - prevOff) / (nextIdx - (i - 1));
-      stops[i].offset = prevOff + step;
-    }
+function drawFitted(ctx, img, box, fit, position) {
+  const nw = img.naturalWidth || img.videoWidth || img.width;
+  const nh = img.naturalHeight || img.videoHeight || img.height;
+  if (!nw || !nh || box.w <= 0 || box.h <= 0) return;
+  let w = box.w;
+  let h = box.h;
+  if (fit === 'cover' || fit === 'contain' || fit === 'none' || fit === 'scale-down') {
+    const contain = Math.min(box.w / nw, box.h / nh);
+    const k =
+      fit === 'cover' ? Math.max(box.w / nw, box.h / nh) : fit === 'none' ? 1 : fit === 'contain' ? contain : Math.min(1, contain);
+    w = nw * k;
+    h = nh * k;
   }
-  return stops;
-}
-
-function parseAngleDeg(dirToken) {
-  const t = dirToken.trim().toLowerCase();
-  if (t.endsWith('deg')) return parseFloat(t);
-  if (t.endsWith('turn')) return parseFloat(t) * 360;
-  if (t.endsWith('rad')) return (parseFloat(t) * 180) / Math.PI;
-  if (t.startsWith('to ')) {
-    const dir = t.slice(3).trim();
-    const map = {
-      top: 0,
-      'top right': 45,
-      'right top': 45,
-      right: 90,
-      'bottom right': 135,
-      'right bottom': 135,
-      bottom: 180,
-      'bottom left': 225,
-      'left bottom': 225,
-      left: 270,
-      'top left': 315,
-      'left top': 315,
-    };
-    if (dir in map) return map[dir];
-  }
-  return null;
-}
-
-function paintGradientLayer(ctx, layerStr, x, y, w, h) {
-  const fnMatch = layerStr.match(/^(linear-gradient|radial-gradient|conic-gradient)\((.*)\)$/i);
-  if (!fnMatch) return;
-  const kind = fnMatch[1].toLowerCase();
-  const args = splitTopLevelCommas(fnMatch[2]);
-  if (!args.length) return;
-
-  try {
-    if (kind === 'linear-gradient') {
-      let angleDeg = 180;
-      let stopStart = 0;
-      const parsedAngle = parseAngleDeg(args[0]);
-      if (parsedAngle !== null && Number.isFinite(parsedAngle)) {
-        angleDeg = parsedAngle;
-        stopStart = 1;
-      }
-      const rad = ((angleDeg - 90) * Math.PI) / 180;
-      const cx = x + w * 0.5;
-      const cy = y + h * 0.5;
-      const halfSpan = (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) * 0.5;
-      const grad = ctx.createLinearGradient(
-        cx - Math.cos(rad) * halfSpan,
-        cy - Math.sin(rad) * halfSpan,
-        cx + Math.cos(rad) * halfSpan,
-        cy + Math.sin(rad) * halfSpan
-      );
-      const stops = parseColorStops(args.slice(stopStart));
-      for (const s of stops) grad.addColorStop(s.offset, s.color);
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, w, h);
-    } else if (kind === 'radial-gradient') {
-      let cx = x + w * 0.5;
-      let cy = y + h * 0.5;
-      let stopStart = 0;
-      const head = args[0];
-      if (/circle|ellipse|at\s|closest|farthest/i.test(head)) {
-        stopStart = 1;
-        const atMatch = head.match(/at\s+([\d.]+%|left|center|right)(?:\s+([\d.]+%|top|center|bottom))?/i);
-        if (atMatch) {
-          const mapPos = (tok, size) => {
-            const v = tok.toLowerCase();
-            if (v === 'left' || v === 'top') return 0;
-            if (v === 'center') return size * 0.5;
-            if (v === 'right' || v === 'bottom') return size;
-            if (v.endsWith('%')) return (parseFloat(v) / 100) * size;
-            return size * 0.5;
-          };
-          cx = x + mapPos(atMatch[1], w);
-          cy = y + mapPos(atMatch[2] || 'center', h);
-        }
-      }
-      const maxR = Math.hypot(Math.max(cx - x, x + w - cx), Math.max(cy - y, y + h - cy));
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, maxR));
-      const stops = parseColorStops(args.slice(stopStart));
-      for (const s of stops) grad.addColorStop(s.offset, s.color);
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, w, h);
-    } else if (kind === 'conic-gradient' && typeof ctx.createConicGradient === 'function') {
-      let startAngle = -Math.PI / 2;
-      let cx = x + w * 0.5;
-      let cy = y + h * 0.5;
-      let stopStart = 0;
-      if (/from\s|at\s/i.test(args[0])) {
-        stopStart = 1;
-        const fromMatch = args[0].match(/from\s+([\d.]+)deg/i);
-        if (fromMatch) startAngle = ((parseFloat(fromMatch[1]) - 90) * Math.PI) / 180;
-        const atMatch = args[0].match(/at\s+([\d.]+)%\s+([\d.]+)%/i);
-        if (atMatch) {
-          cx = x + (parseFloat(atMatch[1]) / 100) * w;
-          cy = y + (parseFloat(atMatch[2]) / 100) * h;
-        }
-      }
-      const grad = ctx.createConicGradient(startAngle, cx, cy);
-      const stops = parseColorStops(args.slice(stopStart));
-      for (const s of stops) grad.addColorStop(s.offset, s.color);
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, w, h);
-    }
-  } catch {
-    // Ignore malformed CSS color values gracefully
-  }
-}
-
-function drawRoundedRectPath(ctx, x, y, w, h, r) {
-  const radius = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
-  if (typeof ctx.roundRect === 'function') {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
-    return;
-  }
+  const [posX = '50%', posY = '50%'] = String(position || '').split(/\s+/);
+  const offset = (token, free) => (token.endsWith('%') ? (parseFloat(token) / 100) * free : px(token));
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
+  ctx.rect(box.x, box.y, box.w, box.h);
+  ctx.clip();
+  ctx.drawImage(img, box.x + offset(posX, box.w - w), box.y + offset(posY, box.h - h), w, h);
+  ctx.restore();
 }
 
-function drawImageFitted(ctx, img, x, y, w, h, fit = 'fill') {
-  const nw = img.naturalWidth || img.width;
-  const nh = img.naturalHeight || img.height;
-  if (!nw || !nh) return;
-
-  if (fit === 'cover' || fit === 'contain') {
-    const imgAspect = nw / nh;
-    const boxAspect = w / h;
-    let sx = 0;
-    let sy = 0;
-    let sw = nw;
-    let sh = nh;
-    let dx = x;
-    let dy = y;
-    let dw = w;
-    let dh = h;
-
-    if (fit === 'cover') {
-      if (imgAspect > boxAspect) {
-        sw = nh * boxAspect;
-        sx = (nw - sw) * 0.5;
-      } else {
-        sh = nw / boxAspect;
-        sy = (nh - sh) * 0.5;
-      }
-    } else if (imgAspect > boxAspect) {
-      dh = w / imgAspect;
-      dy = y + (h - dh) * 0.5;
-    } else {
-      dw = h * imgAspect;
-      dx = x + (w - dw) * 0.5;
-    }
-    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
-  } else {
-    ctx.drawImage(img, x, y, w, h);
-  }
-}
-
-function drawSvgFallbackShapes(ctx, svgEl, x, y, w, h) {
+/** Synchronous stand-in for basic shapes while a serialized <svg> is still decoding. */
+function drawSvgShapes(ctx, svgEl, box) {
   const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
-  const vbW = vb.length === 4 && vb[2] > 0 ? vb[2] : w;
-  const vbH = vb.length === 4 && vb[3] > 0 ? vb[3] : h;
-  const vbX = vb.length === 4 ? vb[0] : 0;
-  const vbY = vb.length === 4 ? vb[1] : 0;
+  const hasVb = vb.length === 4 && vb[2] > 0 && vb[3] > 0;
+  const [vx, vy, vw, vh] = hasVb ? vb : [0, 0, box.w, box.h];
+  const stretch = svgEl.getAttribute('preserveAspectRatio') === 'none';
+  const kx = box.w / vw;
+  const ky = box.h / vh;
+  const k = Math.min(kx, ky);
+  const sx = stretch ? kx : k;
+  const sy = stretch ? ky : k;
 
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(w / vbW, h / vbH);
-  ctx.translate(-vbX, -vbY);
-
-  const shapes = svgEl.querySelectorAll('rect, circle, ellipse, line, polygon, path');
-  for (const node of shapes) {
-    const tag = node.tagName.toLowerCase();
-    const cs = window.getComputedStyle(node);
-    const fill = node.getAttribute('fill') || cs.fill;
-    const stroke = node.getAttribute('stroke') || cs.stroke;
-    const sw = parseFloat(node.getAttribute('stroke-width') || cs.strokeWidth || '0');
-    const op = parseFloat(node.getAttribute('opacity') || cs.opacity || '1');
-    ctx.save();
-    ctx.globalAlpha *= Number.isFinite(op) ? op : 1;
-
-    const hasFill = fill && fill !== 'none' && !fill.startsWith('url(');
-    const hasStroke = stroke && stroke !== 'none' && sw > 0 && !stroke.startsWith('url(');
-
-    if (tag === 'rect') {
-      const rx = parseFloat(node.getAttribute('x') || '0');
-      const ry = parseFloat(node.getAttribute('y') || '0');
-      const rw = parseFloat(node.getAttribute('width') || '0');
-      const rh = parseFloat(node.getAttribute('height') || '0');
-      const rad = parseFloat(node.getAttribute('rx') || '0');
-      drawRoundedRectPath(ctx, rx, ry, rw, rh, rad);
-    } else if (tag === 'circle') {
-      ctx.beginPath();
-      ctx.arc(
-        parseFloat(node.getAttribute('cx') || '0'),
-        parseFloat(node.getAttribute('cy') || '0'),
-        parseFloat(node.getAttribute('r') || '0'),
-        0,
-        Math.PI * 2
-      );
-    } else if (tag === 'ellipse') {
-      ctx.beginPath();
-      ctx.ellipse(
-        parseFloat(node.getAttribute('cx') || '0'),
-        parseFloat(node.getAttribute('cy') || '0'),
-        parseFloat(node.getAttribute('rx') || '0'),
-        parseFloat(node.getAttribute('ry') || '0'),
-        0,
-        0,
-        Math.PI * 2
-      );
-    } else if (tag === 'line') {
-      ctx.beginPath();
-      ctx.moveTo(parseFloat(node.getAttribute('x1') || '0'), parseFloat(node.getAttribute('y1') || '0'));
-      ctx.lineTo(parseFloat(node.getAttribute('x2') || '0'), parseFloat(node.getAttribute('y2') || '0'));
-    } else if (tag === 'path' && typeof Path2D !== 'undefined') {
-      const d = node.getAttribute('d');
-      if (d) {
-        const p2d = new Path2D(d);
-        if (hasFill) {
-          ctx.fillStyle = fill;
-          ctx.fill(p2d);
-        }
-        if (hasStroke) {
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = sw;
-          ctx.stroke(p2d);
-        }
-        ctx.restore();
-        continue;
+  ctx.translate(box.x + (box.w - vw * sx) * 0.5, box.y + (box.h - vh * sy) * 0.5);
+  ctx.scale(sx, sy);
+  ctx.translate(-vx, -vy);
+  for (const node of svgEl.querySelectorAll('rect, circle, ellipse, line, polyline, polygon, path')) {
+    if (typeof Path2D === 'undefined') break;
+    const n = (name) => parseFloat(node.getAttribute(name) || '0');
+    const shape = new Path2D(node.tagName.toLowerCase() === 'path' ? node.getAttribute('d') || '' : undefined);
+    switch (node.tagName.toLowerCase()) {
+      case 'rect':
+        if (shape.roundRect) shape.roundRect(n('x'), n('y'), n('width'), n('height'), n('rx'));
+        else shape.rect(n('x'), n('y'), n('width'), n('height'));
+        break;
+      case 'circle':
+        shape.arc(n('cx'), n('cy'), n('r'), 0, Math.PI * 2);
+        break;
+      case 'ellipse':
+        shape.ellipse(n('cx'), n('cy'), n('rx'), n('ry'), 0, 0, Math.PI * 2);
+        break;
+      case 'line':
+        shape.moveTo(n('x1'), n('y1'));
+        shape.lineTo(n('x2'), n('y2'));
+        break;
+      case 'polyline':
+      case 'polygon': {
+        const pts = (node.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number);
+        for (let i = 0; i + 1 < pts.length; i += 2) shape.lineTo(pts[i], pts[i + 1]);
+        if (node.tagName.toLowerCase() === 'polygon') shape.closePath();
+        break;
       }
-    } else {
-      ctx.restore();
-      continue;
+      default:
+        break;
     }
-
-    if (hasFill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
+    const cs = window.getComputedStyle(node);
+    const fill = resolveCssColor(cs.fill);
+    const stroke = resolveCssColor(cs.stroke);
+    const strokeWidth = parseFloat(cs.strokeWidth) || 0;
+    ctx.save();
+    ctx.globalAlpha *= Number.isFinite(parseFloat(cs.opacity)) ? parseFloat(cs.opacity) : 1;
+    if (fill && fill[3] > 0) {
+      ctx.fillStyle = cs.fill;
+      ctx.fill(shape, cs.fillRule === 'evenodd' ? 'evenodd' : 'nonzero');
     }
-    if (hasStroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = sw;
-      ctx.stroke();
+    if (stroke && stroke[3] > 0 && strokeWidth > 0) {
+      ctx.strokeStyle = cs.stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.lineCap = cs.strokeLinecap || 'butt';
+      ctx.lineJoin = cs.strokeLinejoin || 'miter';
+      ctx.stroke(shape);
     }
     ctx.restore();
   }
   ctx.restore();
 }
 
-function drawTextLines(ctx, el, rect, cs, oy) {
-  const raw = (el.textContent || '').replace(/\s+/g, ' ').trim();
-  if (!raw || raw.length > 140) return;
+/** Serializes a live <svg> with its computed styles baked in, so CSS classes and variables survive. */
+function serializeSvg(svgEl, w, h) {
+  const clone = svgEl.cloneNode(true);
+  const from = [svgEl, ...svgEl.querySelectorAll('*')];
+  const to = [clone, ...clone.querySelectorAll('*')];
+  if (from.length <= 600) {
+    from.forEach((node, i) => {
+      if (!to[i] || !to[i].style || /^(defs|title|desc|metadata|style)$/i.test(node.tagName)) return;
+      const cs = window.getComputedStyle(node);
+      let css = '';
+      for (const prop of SVG_STYLE_PROPS) {
+        const value = cs.getPropertyValue(prop);
+        if (value) css += `${prop}:${value};`;
+      }
+      to[i].setAttribute('style', `${to[i].getAttribute('style') || ''};${css}`);
+    });
+  }
+  // The root's own box styling (opacity, blend) is applied by the snapshotter, not the image
+  clone.style.opacity = '1';
+  clone.style.mixBlendMode = 'normal';
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', String(w));
+  clone.setAttribute('height', String(h));
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+}
 
-  const fontSize = parseFloat(cs.fontSize) || 16;
-  if (fontSize < 12) return;
+let textRange = null;
 
-  const x = rect.left;
-  const y = rect.top + oy;
-  const w = rect.width;
-  const h = rect.height;
+/** Character offsets `[start, end)` of each rendered line of a wrapped text node. */
+function lineOffsets(node, lines) {
+  const topAt = (offset) => {
+    for (let i = offset; i < Math.min(node.length, offset + 12); i += 1) {
+      textRange.setStart(node, i);
+      textRange.setEnd(node, i + 1);
+      const r = textRange.getClientRects()[0];
+      if (r && r.width > 0) return r.top;
+    }
+    return Infinity;
+  };
+  const starts = lines.map((line, index) => {
+    if (index === 0) return 0;
+    let lo = 0;
+    let hi = node.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (topAt(mid) >= line.top - 1) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  });
+  return lines.map((_, i) => [starts[i], starts[i + 1] ?? node.length]);
+}
+
+/** Color of gradient-clipped text (`background-clip: text`): its first gradient stop. */
+function clippedTextColor(cs) {
+  if ((cs.webkitBackgroundClip || cs.backgroundClip) !== 'text') return null;
+  const m = String(cs.backgroundImage).match(/gradient\(([\s\S]*)\)$/i);
+  for (const arg of m ? splitTopLevel(m[1], ',') : []) {
+    const color = resolveCssColor(splitTopLevel(arg, ' ')[0]);
+    if (color) return color;
+  }
+  return null;
+}
+
+function paintTextNode(ctx, node, cs, offsetY, zoom, isNear) {
+  if (!/\S/.test(node.data)) return 0;
+  const size = (parseFloat(cs.fontSize) || 16) * zoom;
+  if (size < 8) return 0;
+  let fill = resolveCssColor(cs.webkitTextFillColor || cs.color) || resolveCssColor(cs.color);
+  if (!fill || fill[3] < 0.02) fill = clippedTextColor(cs);
+  if (!fill) return 0;
+
+  if (!textRange) textRange = document.createRange();
+  textRange.selectNodeContents(node);
+  const lines = Array.from(textRange.getClientRects()).filter((r) => r.width > 0.5);
+  if (!lines.some(isNear)) return 0;
+  const offsets = lines.length > 1 ? lineOffsets(node, lines) : [[0, node.length]];
 
   ctx.save();
-  ctx.font = `${cs.fontWeight || '500'} ${fontSize}px ${cs.fontFamily || 'sans-serif'}`;
-  ctx.fillStyle = cs.color || '#1f1f1f';
-  ctx.textBaseline = 'middle';
-
-  const align = cs.textAlign || 'left';
-  let tx = x;
-  if (align === 'center') {
-    ctx.textAlign = 'center';
-    tx = x + w * 0.5;
-  } else if (align === 'right' || align === 'end') {
-    ctx.textAlign = 'right';
-    tx = x + w;
-  } else {
-    ctx.textAlign = 'left';
+  ctx.font = `${cs.fontStyle || 'normal'} ${cs.fontWeight || '400'} ${size}px ${cs.fontFamily || 'sans-serif'}`;
+  if ('letterSpacing' in ctx) {
+    ctx.letterSpacing = cs.letterSpacing && cs.letterSpacing !== 'normal' ? `${px(cs.letterSpacing) * zoom}px` : '0px';
   }
-
-  ctx.beginPath();
-  ctx.rect(x - 2, y - 2, w + 4, h + 4);
-  ctx.clip();
-  ctx.fillText(raw, tx, y + h * 0.5, w);
+  ctx.fillStyle = `rgba(${fill[0]},${fill[1]},${fill[2]},${fill[3]})`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  let painted = 0;
+  lines.forEach((r, i) => {
+    if (!isNear(r)) return;
+    let text = node.data.slice(offsets[i][0], offsets[i][1]).replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    if (cs.textTransform === 'uppercase') text = text.toUpperCase();
+    else if (cs.textTransform === 'lowercase') text = text.toLowerCase();
+    const metrics = ctx.measureText(text);
+    const ascent = metrics.fontBoundingBoxAscent ?? size * 0.8;
+    const descent = metrics.fontBoundingBoxDescent ?? size * 0.2;
+    ctx.fillText(text, r.left, r.top + offsetY + (r.height - ascent - descent) * 0.5 + ascent, r.width + 1);
+    painted += 1;
+  });
   ctx.restore();
+  return painted;
 }
+
+/**
+ * Three box passes approximate a Gaussian. Runs on a heavily downscaled layer, which is both faster
+ * than canvas filters (no GPU round trip) and identical in browsers that lack them (Safari).
+ */
+function boxBlur(ctx, sigma) {
+  const { width: w, height: h } = ctx.canvas;
+  const image = ctx.getImageData(0, 0, w, h);
+  const src = image.data;
+  let a = new Float32Array(src.length);
+  let b = new Float32Array(src.length);
+  for (let i = 0; i < src.length; i += 4) {
+    const alpha = src[i + 3] / 255;
+    a[i] = src[i] * alpha;
+    a[i + 1] = src[i + 1] * alpha;
+    a[i + 2] = src[i + 2] * alpha;
+    a[i + 3] = src[i + 3];
+  }
+  const radius = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
+  const span = radius * 2 + 1;
+  const pass = (from, to, count, length, step, stride) => {
+    for (let line = 0; line < count; line += 1) {
+      const base = line * stride;
+      for (let c = 0; c < 4; c += 1) {
+        let sum = 0;
+        for (let k = -radius; k <= radius; k += 1) sum += from[base + Math.max(0, Math.min(length - 1, k)) * step + c];
+        for (let i = 0; i < length; i += 1) {
+          to[base + i * step + c] = sum / span;
+          sum += from[base + Math.min(length - 1, i + radius + 1) * step + c];
+          sum -= from[base + Math.max(0, i - radius) * step + c];
+        }
+      }
+    }
+  };
+  for (let i = 0; i < 3; i += 1) {
+    pass(a, b, h, w, 4, w * 4);
+    pass(b, a, w, h, w * 4, 4);
+  }
+  for (let i = 0; i < src.length; i += 4) {
+    const alpha = a[i + 3] / 255;
+    src[i] = alpha > 0 ? a[i] / alpha : 0;
+    src[i + 1] = alpha > 0 ? a[i + 1] / alpha : 0;
+    src[i + 2] = alpha > 0 ? a[i + 2] / alpha : 0;
+    src[i + 3] = a[i + 3];
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+// ── Backdrop Sampling ────────────────────────────────────────────────────────
 
 function srgbChannelLuminance(c) {
   const v = c / 255;
@@ -488,26 +413,25 @@ function computeSampleResult(r, g, b, prevTone = null) {
 }
 
 function fallbackSampleFromAncestors(el) {
-  if (!isBrowser || !el) {
-    return computeSampleResult(248, 250, 253, null);
+  const prevTone = el?.dataset?.glgTone || null;
+  if (!isBrowser || !el) return computeSampleResult(248, 250, 253, null);
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const color = resolveCssColor(window.getComputedStyle(node).backgroundColor);
+    if (color && color[3] > 0.25) return computeSampleResult(color[0], color[1], color[2], prevTone);
   }
-  let node = el.parentElement;
-  while (node) {
-    const cs = window.getComputedStyle(node);
-    const [r, g, b, a] = parseCssColor(cs.backgroundColor);
-    if (a > 0.25) {
-      return computeSampleResult(r, g, b, el.dataset?.glgTone || null);
-    }
-    node = node.parentElement;
-  }
-  const bodyCs = window.getComputedStyle(document.body || document.documentElement);
-  const [r, g, b, a] = parseCssColor(bodyCs.backgroundColor);
-  if (a > 0.1) return computeSampleResult(r, g, b, el.dataset?.glgTone || null);
+  const theme = document.documentElement?.getAttribute('data-theme');
   const isDark =
-    document.documentElement?.getAttribute('data-theme') === 'dark' ||
-    (document.documentElement?.getAttribute('data-theme') !== 'light' &&
-      Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches));
-  return computeSampleResult(isDark ? 14 : 248, isDark ? 18 : 250, isDark ? 24 : 253, el.dataset?.glgTone || null);
+    theme === 'dark' ||
+    (theme !== 'light' && Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches));
+  return isDark ? computeSampleResult(14, 18, 24, prevTone) : computeSampleResult(248, 250, 253, prevTone);
+}
+
+function samePixels(a, b) {
+  if (a.width !== b.width || a.height !== b.height) return false;
+  const x = new Uint32Array(a.data.buffer, a.data.byteOffset, a.data.byteLength >> 2);
+  const y = new Uint32Array(b.data.buffer, b.data.byteOffset, b.data.byteLength >> 2);
+  for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return false;
+  return true;
 }
 
 // ── Snapshotter Factory ──────────────────────────────────────────────────────
@@ -516,7 +440,7 @@ let singletonSnapshotter = null;
 
 /**
  * Creates a live DOM backdrop snapshotter backed by an offscreen 2D canvas.
- * @param {{ overscanY?: number, maxScale?: number, onUpdate?: (snapshotter: any) => void }} [opts]
+ * @param {{ overscanY?: number, maxScale?: number, onUpdate?: (snapshotter: any) => void, getSurfaceRects?: () => DOMRect[] }} [opts]
  */
 export function createBackdropSnapshotter(opts = {}) {
   const overscanY = opts.overscanY ?? 160;
@@ -526,8 +450,10 @@ export function createBackdropSnapshotter(opts = {}) {
 
   const canvas = isBrowser ? document.createElement('canvas') : null;
   const ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
-  const svgCache = new WeakMap();
-  const bgUrlCache = new Map();
+  const supportsCanvasFilter = Boolean(ctx && 'filter' in ctx); // color filters only, never blur
+  const svgCache = new WeakMap(); // <svg> -> { signature, img }
+  const sharedImages = new Map(); // url -> CORS-readable HTMLImageElement | null once it failed
+  const readable = new WeakMap(); // element -> { src, ok }
 
   let version = 0;
   let tainted = false;
@@ -539,10 +465,19 @@ export function createBackdropSnapshotter(opts = {}) {
   let capturedScrollY = isBrowser ? window.scrollY : 0;
   let pendingTimer = null;
   let lastCaptureTime = 0;
+  let lastCaptureMs = 0;
   let surfaceRectsProvider = typeof opts.getSurfaceRects === 'function' ? opts.getSurfaceRects : null;
   let destroyed = false;
+  let probe = null;
+  let sampler = null; // 1/8-scale copy read back once per capture, shared by every surface
+  let samples = null; // { version, width, height, scrollX, scrollY, regionsKey, data }
+  let regionsKey = '';
 
   const MIN_CAPTURE_INTERVAL_MS = 64;
+  const MAX_PAINT_NODES = 480;
+  const MAX_TEXT_LINES = 320;
+
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   const notify = () => {
     for (const fn of listeners) {
@@ -558,55 +493,83 @@ export function createBackdropSnapshotter(opts = {}) {
     if (!isBrowser || destroyed) return;
     dirty = true;
     if (pendingTimer !== null) return;
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const sinceLast = now - lastCaptureTime;
-    const wait = Math.max(delayMs, lastCaptureTime > 0 ? MIN_CAPTURE_INTERVAL_MS - sinceLast : 0);
+    // Pace captures so a heavy page never spends more than ~1/4 of its time snapshotting
+    const interval = Math.max(MIN_CAPTURE_INTERVAL_MS, lastCaptureMs * 4);
+    const wait = Math.max(delayMs, lastCaptureTime > 0 ? interval - (now() - lastCaptureTime) : 0);
     pendingTimer = window.setTimeout(() => {
       pendingTimer = null;
       if (!destroyed && dirty) capture();
     }, Math.max(0, wait));
   };
 
-  const resolveRootBgColor = () => {
-    const htmlBg = window.getComputedStyle(document.documentElement).backgroundColor;
-    const bodyBg = document.body ? window.getComputedStyle(document.body).backgroundColor : '';
-    const [, , , ba] = parseCssColor(bodyBg);
-    if (ba > 0.1) return bodyBg;
-    const [, , , ha] = parseCssColor(htmlBg);
-    if (ha > 0.1) return htmlBg;
-    const surfaceVar = window.getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-surface').trim();
-    return surfaceVar || '#f8fafd';
+  /**
+   * True when drawing `el` keeps the snapshot readable. One cross-origin image without CORS would
+   * otherwise taint the canvas and silently switch off refraction for the whole page.
+   */
+  const isReadable = (el, src) => {
+    const known = readable.get(el);
+    if (known && known.src === src) return known.ok;
+    if (!probe) {
+      const c = document.createElement('canvas');
+      c.width = 1;
+      c.height = 1;
+      probe = c.getContext('2d', { willReadFrequently: true });
+    }
+    let ok = true;
+    try {
+      probe.drawImage(el, 0, 0, 1, 1);
+      probe.getImageData(0, 0, 1, 1);
+    } catch {
+      ok = false;
+      probe = null; // A tainted probe stays tainted; start fresh next time
+    }
+    readable.set(el, { src, ok });
+    return ok;
   };
 
-  const paintBackgroundImage = (bgImage, x, y, w, h) => {
-    if (!bgImage || bgImage === 'none') return;
-    const layers = splitTopLevelCommas(bgImage).reverse(); // Paint bottom-most CSS layer first
-    for (const layer of layers) {
-      const trimmed = layer.trim();
-      if (/^(linear|radial|conic)-gradient\(/i.test(trimmed)) {
-        paintGradientLayer(ctx, trimmed, x, y, w, h);
-      } else {
-        const urlMatch = trimmed.match(/^url\(["']?([^"')]+)["']?\)$/i);
-        if (urlMatch) {
-          const src = urlMatch[1];
-          let img = bgUrlCache.get(src);
-          if (!img) {
-            img = new Image();
-            img.crossOrigin = 'anonymous';
-            img.onload = () => scheduleCapture(16);
-            img.src = src;
-            bgUrlCache.set(src, img);
-          }
-          if (img.complete && img.naturalWidth > 0) {
-            try {
-              drawImageFitted(ctx, img, x, y, w, h, 'cover');
-            } catch {
-              tainted = true;
-            }
-          }
-        }
-      }
+  /** Returns a decoded, CORS-readable image for `src`, or null while loading / when blocked. */
+  const sharedImage = (src) => {
+    if (!sharedImages.has(src)) {
+      const img = new Image();
+      if (!/^(data|blob):/i.test(src)) img.crossOrigin = 'anonymous';
+      img.onload = () => scheduleCapture(16);
+      img.onerror = () => {
+        sharedImages.set(src, null);
+        warnOnce(
+          `image:${src}`,
+          `Glass cannot refract ${src} because its host does not allow cross-origin reads. Serve the image from your own origin, or from a host that sends Access-Control-Allow-Origin.`
+        );
+      };
+      img.src = src;
+      sharedImages.set(src, img);
     }
+    const img = sharedImages.get(src);
+    return img && img.complete && img.naturalWidth > 0 ? img : null;
+  };
+
+  const readableImage = (img) => {
+    const src = img.currentSrc || img.src;
+    if (!src || !img.complete || !(img.naturalWidth > 0)) return null;
+    return isReadable(img, src) ? img : sharedImage(src);
+  };
+
+  const svgImage = (svgEl, w, h) => {
+    const cs = window.getComputedStyle(svgEl);
+    const root = document.documentElement;
+    const signature = [
+      svgEl.innerHTML.length, Math.round(w), Math.round(h), cs.color, cs.fill, cs.stroke,
+      root.getAttribute('data-theme'), root.getAttribute('data-glg-seed'), root.className,
+    ].join('|');
+    const cached = svgCache.get(svgEl);
+    if (!cached || cached.signature !== signature) {
+      const img = new Image();
+      img.onload = () => scheduleCapture(16);
+      img.src = serializeSvg(svgEl, w, h);
+      svgCache.set(svgEl, { signature, img, previous: cached?.img || null });
+    }
+    const entry = svgCache.get(svgEl);
+    const ready = (img) => img && img.complete && img.naturalWidth > 0;
+    return ready(entry.img) ? entry.img : ready(entry.previous) ? entry.previous : null;
   };
 
   const isInsideGlass = (el) => {
@@ -614,12 +577,40 @@ export function createBackdropSnapshotter(opts = {}) {
     return Boolean(el.closest && el.closest(GLASS_SKIP_SELECTOR));
   };
 
+  /** Padded envelopes around visible glass, or null when no provider is attached. */
+  const surfaceRegions = (padX, padY) => {
+    if (!surfaceRectsProvider) return null;
+    try {
+      const rects = surfaceRectsProvider();
+      if (!Array.isArray(rects)) return null;
+      return rects.map((r) => ({
+        left: r.left - padX,
+        top: r.top - padY,
+        right: r.right + padX,
+        bottom: r.bottom + padY,
+      }));
+    } catch {
+      return null;
+    }
+  };
+
+  const overlapsAny = (rect, regions, spread = 0) =>
+    !regions ||
+    regions.some(
+      (t) =>
+        rect.right + spread >= t.left &&
+        rect.left - spread <= t.right &&
+        rect.bottom + spread >= t.top &&
+        rect.top - spread <= t.bottom
+    );
+
   function capture() {
     if (!isBrowser || !canvas || !ctx || destroyed) return version;
     if (document.hidden) {
       dirty = true;
       return version;
     }
+    const startedAt = now();
 
     if (pendingTimer !== null) {
       window.clearTimeout(pendingTimer);
@@ -631,50 +622,18 @@ export function createBackdropSnapshotter(opts = {}) {
     const minY = -overscanY - 20;
     const maxY = viewportHeight + overscanY + 20;
 
-    // Optional surface-region culling: when a provider supplies active glass rects,
-    // skip painting & SVG-serializing DOM subtrees outside their padded envelopes.
-    let targetRegions = null;
-    if (surfaceRectsProvider) {
-      try {
-        const rawRects = surfaceRectsProvider();
-        if (Array.isArray(rawRects)) {
-          if (rawRects.length === 0) {
-            dirty = true;
-            lastCaptureTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-            return version;
-          }
-          const docEl = document.documentElement;
-          const canScrollY = docEl ? docEl.scrollHeight > viewportHeight + 2 : false;
-          const canScrollX = docEl ? docEl.scrollWidth > viewportWidth + 2 : false;
-          const padX = canScrollX ? 120 : 48;
-          const padY = canScrollY ? overscanY + 48 : 48;
-          targetRegions = rawRects.map((r) => ({
-            left: Math.max(-20, r.left - padX),
-            top: Math.max(minY, r.top - padY),
-            right: Math.min(viewportWidth + 20, r.right + padX),
-            bottom: Math.min(maxY, r.bottom + padY),
-          }));
-        }
-      } catch {
-        targetRegions = null;
-      }
+    // Only paint what glass can actually see: the padded envelopes around registered surfaces
+    const docEl = document.documentElement;
+    const canScrollY = docEl ? docEl.scrollHeight > viewportHeight + 2 : false;
+    const canScrollX = docEl ? docEl.scrollWidth > viewportWidth + 2 : false;
+    const regions = surfaceRegions(canScrollX ? 120 : 48, canScrollY ? overscanY + 48 : 48);
+    if (regions && regions.length === 0) {
+      dirty = true;
+      lastCaptureTime = now();
+      return version;
     }
-
-    const overlapsTargets = (rect) => {
-      if (!targetRegions) return true;
-      for (let i = 0; i < targetRegions.length; i += 1) {
-        const t = targetRegions[i];
-        if (
-          rect.right >= t.left &&
-          rect.left <= t.right &&
-          rect.bottom >= t.top &&
-          rect.top <= t.bottom
-        ) {
-          return true;
-        }
-      }
-      return false;
-    };
+    // Which part of the page is painted at all; new or moved glass always needs a fresh upload
+    regionsKey = regions ? regions.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`).join(';') : '';
 
     const dpr = Math.min(window.devicePixelRatio || 1, maxScale);
     const totalH = viewportHeight + overscanY * 2;
@@ -694,161 +653,290 @@ export function createBackdropSnapshotter(opts = {}) {
     tainted = false;
 
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, viewportWidth, totalH);
 
-    // 1. Base page surface color & root/body background gradients
-    ctx.fillStyle = resolveRootBgColor();
-    ctx.fillRect(0, 0, viewportWidth, totalH);
+    const env = {
+      scale,
+      image: sharedImage,
+      viewport: { x: 0, y: overscanY, w: viewportWidth, h: viewportHeight },
+    };
 
-    if (document.body) {
-      const bodyCs = window.getComputedStyle(document.body);
-      paintBackgroundImage(bodyCs.backgroundImage, 0, 0, viewportWidth, totalH);
+    // 1. Page canvas: the root (or body) background fills everything, positioned on the root box
+    const fullArea = { x: 0, y: 0, w: viewportWidth, h: totalH };
+    const surfaceVar = window.getComputedStyle(docEl).getPropertyValue('--md-sys-color-surface').trim();
+    ctx.fillStyle = surfaceVar && resolveCssColor(surfaceVar) ? surfaceVar : '#f8fafd';
+    ctx.fillRect(0, 0, viewportWidth, totalH);
+    const hasBackground = (cs) =>
+      cs.backgroundImage !== 'none' || (resolveCssColor(cs.backgroundColor)?.[3] ?? 0) > 0.004;
+    const rootCs = window.getComputedStyle(docEl);
+    const bodyCs = document.body ? window.getComputedStyle(document.body) : null;
+    const canvasCs = hasBackground(rootCs) ? rootCs : bodyCs;
+    if (canvasCs) {
+      const r = docEl.getBoundingClientRect();
+      paintBackground(ctx, canvasCs, { x: r.left, y: r.top + overscanY, w: r.width, h: r.height }, {
+        ...env,
+        paintArea: fullArea,
+      });
     }
 
     // 2. Walk visible DOM nodes in paint order (skipping glass surfaces)
-    const rootNode = document.body;
-    if (rootNode) {
-      let paintedNodes = 0;
-      const MAX_PAINT_NODES = 320;
+    let paintedNodes = 0;
+    let paintedLines = 0;
 
-      const walk = (el, inBackdropStage) => {
-        if (!el || paintedNodes >= MAX_PAINT_NODES) return;
-        const tag = el.tagName;
-        if (
-          !tag ||
-          tag === 'SCRIPT' ||
-          tag === 'STYLE' ||
-          tag === 'NOSCRIPT' ||
-          tag === 'TEMPLATE' ||
-          tag === 'LINK' ||
-          tag === 'META'
-        ) {
-          return;
-        }
-        if (el.matches && el.matches(GLASS_SKIP_SELECTOR)) return;
-
-        const cs = window.getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden') return;
-        const opacity = parseFloat(cs.opacity);
-        if (opacity <= 0.01) return;
-
-        const rect = el.getBoundingClientRect();
-        const isStage = inBackdropStage || el.hasAttribute('data-glg-backdrop');
-
-        const inViewport =
-          rect.width >= 2 &&
-          rect.height >= 2 &&
-          rect.bottom >= minY &&
-          rect.top <= maxY &&
-          rect.right >= -20 &&
-          rect.left <= viewportWidth + 20;
-        const hitsTarget = inViewport && overlapsTargets(rect);
-
-        // Skip entire subtree when clipped outside viewport or outside all target surface envelopes
-        if (
-          rect.width > 0 &&
-          rect.height > 0 &&
-          (!inViewport || !hitsTarget) &&
-          cs.overflow !== 'visible' &&
-          cs.overflowY !== 'visible'
-        ) {
-          return;
-        }
-
-        const isVisibleRect = hitsTarget;
-
-        if (isVisibleRect) {
-          const x = rect.left;
-          const y = rect.top + overscanY;
-          const w = rect.width;
-          const h = rect.height;
-          const radius = parseFloat(cs.borderTopLeftRadius) || 0;
-          const bgColor = cs.backgroundColor;
-          const bgImage = cs.backgroundImage;
-          const [, , , bgAlpha] = parseCssColor(bgColor);
-          const hasBg = bgAlpha > 0.02 || (bgImage && bgImage !== 'none');
-
-          if (hasBg || tag === 'IMG' || tag === 'CANVAS' || tag === 'SVG' || tag === 'svg') {
-            paintedNodes += 1;
-            ctx.save();
-            if (opacity < 0.99) ctx.globalAlpha *= opacity;
-            if (radius > 0.5) {
-              drawRoundedRectPath(ctx, x, y, w, h, radius);
-              ctx.clip();
-            }
-
-            if (bgAlpha > 0.02) {
-              ctx.fillStyle = bgColor;
-              ctx.fillRect(x, y, w, h);
-            }
-            if (bgImage && bgImage !== 'none') {
-              paintBackgroundImage(bgImage, x, y, w, h);
-            }
-
-            if (tag === 'IMG' && el.complete && el.naturalWidth > 0) {
-              try {
-                drawImageFitted(ctx, el, x, y, w, h, cs.objectFit || 'fill');
-              } catch {
-                tainted = true;
-              }
-            } else if (tag === 'CANVAS' && el !== canvas) {
-              try {
-                ctx.drawImage(el, x, y, w, h);
-              } catch {
-                tainted = true;
-              }
-            } else if (tag === 'SVG' || tag === 'svg') {
-              const cachedSvg = svgCache.get(el);
-              if (cachedSvg && cachedSvg.complete && cachedSvg.naturalWidth > 0) {
-                try {
-                  ctx.drawImage(cachedSvg, x, y, w, h);
-                } catch {
-                  drawSvgFallbackShapes(ctx, el, x, y, w, h);
-                }
-              } else {
-                drawSvgFallbackShapes(ctx, el, x, y, w, h);
-                if (!cachedSvg && typeof XMLSerializer !== 'undefined' && isComplexSvg(el, w, h)) {
-                  try {
-                    const xml = new XMLSerializer().serializeToString(el);
-                    const img = new Image();
-                    img.onload = () => scheduleCapture(48);
-                    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
-                    svgCache.set(el, img);
-                  } catch {
-                    // Synchronous fallback already painted
-                  }
-                }
-              }
-            }
-
-            ctx.restore();
-          }
-
-          // Paint crisp high-contrast headings/labels inside backdrop stages so clear glass refracts text!
-          if (
-            isStage &&
-            (el.hasAttribute('data-glg-backdrop-text') ||
-              (el.children.length === 0 && /^(H1|H2|H3|H4|P|SPAN|STRONG|DIV|LABEL)$/.test(tag)))
-          ) {
-            drawTextLines(ctx, el, rect, cs, overscanY);
-          }
-        }
-
-        if (tag === 'SVG' || tag === 'svg') return;
-
-        for (let child = el.firstElementChild; child; child = child.nextElementSibling) {
-          walk(child, isStage);
-        }
-      };
-
-      for (let child = rootNode.firstElementChild; child; child = child.nextElementSibling) {
-        walk(child, child.hasAttribute('data-glg-backdrop'));
+    /** Runs `fn` with the origin at the element's own (possibly rotated or scaled) box. */
+    const inLocalFrame = (target, rect, linear, size, fn) => {
+      if (!linear) {
+        fn({ x: rect.left, y: rect.top + overscanY, w: rect.width, h: rect.height });
+        return;
       }
+      target.translate(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5 + overscanY);
+      target.transform(linear[0], linear[1], linear[2], linear[3], 0, 0);
+      fn({ x: -size.w * 0.5, y: -size.h * 0.5, w: size.w, h: size.h });
+    };
+
+    const paintBox = (target, cs, box, content) => {
+      const radii = resolveRadii(cs, box.w, box.h);
+      target.save();
+      if (traceBox(target, box, radii)) target.clip();
+      paintBackground(target, cs, box, env);
+      content?.(boxFor('content-box', cs, box));
+      target.restore();
+      paintBorder(target, cs, box, radii);
+      paintedNodes += 1;
+    };
+
+    // Offscreen groups only need to cover what glass can see
+    const bounds = { ...fullArea };
+    if (regions) {
+      const left = Math.max(0, Math.min(...regions.map((r) => r.left)));
+      const top = Math.max(0, Math.min(...regions.map((r) => r.top)) + overscanY);
+      const right = Math.min(viewportWidth, Math.max(...regions.map((r) => r.right)));
+      const bottom = Math.min(totalH, Math.max(...regions.map((r) => r.bottom)) + overscanY);
+      Object.assign(bounds, { x: left, y: top, w: Math.max(1, right - left), h: Math.max(1, bottom - top) });
     }
 
-    version += 1;
+    /** Paints into an offscreen group, then composites it with blur, filters, and masks applied. */
+    const paintGroup = (target, blur, otherFilter, mask, paint) => {
+      const margin = blur ? Math.min(320, blur * 2.5) : 0;
+      // √2 and √12 are the sigmas three box passes of radius 1 and 3 reproduce exactly
+      const shrink = blur ? Math.max(1, (blur * scale) / (blur < 8 ? Math.SQRT2 : Math.sqrt(12))) : 1;
+      const s = scale / shrink;
+      const layerCanvas = document.createElement('canvas');
+      layerCanvas.width = Math.max(1, Math.ceil((bounds.w + margin * 2) * s));
+      layerCanvas.height = Math.max(1, Math.ceil((bounds.h + margin * 2) * s));
+      const layer = layerCanvas.getContext('2d', { willReadFrequently: true });
+      if (!layer) return;
+      layer.setTransform(s, 0, 0, s, (margin - bounds.x) * s, (margin - bounds.y) * s);
+      paint(layer);
+      if (blur) boxBlur(layer, blur * s);
+      if (mask) mask(layer);
+      target.save();
+      if (otherFilter && supportsCanvasFilter) target.filter = otherFilter;
+      target.imageSmoothingEnabled = true;
+      target.imageSmoothingQuality = 'high';
+      target.drawImage(
+        layerCanvas,
+        bounds.x - margin,
+        bounds.y - margin,
+        layerCanvas.width / s,
+        layerCanvas.height / s
+      );
+      target.restore();
+    };
+
+    const readFilter = (cs) => {
+      const value = cs.filter;
+      if (!value || value === 'none') return { blur: 0, other: '' };
+      const m = value.match(/blur\(([\d.]+)px\)/i);
+      const blur = m ? parseFloat(m[1]) : 0;
+      const other = value.replace(/(blur|drop-shadow)\((?:[^()]|\([^()]*\))*\)/gi, '').trim();
+      return { blur: blur >= 2 ? blur : 0, other: /url\(/i.test(other) ? '' : other };
+    };
+
+    const paintPseudo = (target, el, cs, name, rect, linear, size) => {
+      const ps = window.getComputedStyle(el, name);
+      if (!ps || ps.content === 'none' || ps.content === 'normal' || ps.display === 'none') return;
+      if (ps.position !== 'absolute' && ps.position !== 'fixed') return;
+      const opacity = parseFloat(ps.opacity);
+      if (opacity <= 0.01 || ps.visibility === 'hidden') return;
+
+      // Offsets are relative to the containing block: the nearest positioned ancestor's padding box
+      let host = el;
+      let hostCs = cs;
+      while (hostCs.position === 'static' && !ownLinear(hostCs) && host.parentElement) {
+        host = host.parentElement;
+        hostCs = window.getComputedStyle(host);
+      }
+      const own = layoutSize(ps, null);
+      const left = parseFloat(ps.left);
+      const top = parseFloat(ps.top);
+      if (!own || !(own.w > 0.5 && own.h > 0.5) || !Number.isFinite(left) || !Number.isFinite(top)) return;
+      const t = ps.transform && ps.transform !== 'none' ? new DOMMatrix(ps.transform) : null;
+      const cx = left + px(ps.marginLeft) + own.w * 0.5 + (t ? t.e : 0);
+      const cy = top + px(ps.marginTop) + own.h * 0.5 + (t ? t.f : 0);
+
+      const { blur, other } = readFilter(ps);
+      const draw = (into) => {
+        into.save();
+        if (ps.position === 'fixed') into.translate(cx, cy + overscanY);
+        else if (host === el && linear) {
+          into.translate(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5 + overscanY);
+          into.transform(linear[0], linear[1], linear[2], linear[3], 0, 0);
+          into.translate(cx - size.w * 0.5 + px(cs.borderLeftWidth), cy - size.h * 0.5 + px(cs.borderTopWidth));
+        } else {
+          const h = host === el ? rect : host.getBoundingClientRect();
+          into.translate(h.left + px(hostCs.borderLeftWidth) + cx, h.top + px(hostCs.borderTopWidth) + cy + overscanY);
+        }
+        const lin = ownLinear(ps);
+        if (lin) into.transform(lin[0], lin[1], lin[2], lin[3], 0, 0);
+        const box = { x: -own.w * 0.5, y: -own.h * 0.5, w: own.w, h: own.h };
+        if (ps.clipPath && ps.clipPath !== 'none') applyClipPath(into, ps.clipPath, box);
+        paintBox(into, ps, box);
+        if (into !== target && maskImageOf(ps)) applyMask(into, ps, box, { ...env, scale });
+        into.restore();
+      };
+      target.save();
+      target.globalAlpha *= opacity;
+      if (blur || other || maskImageOf(ps)) paintGroup(target, blur, other, null, draw);
+      else draw(target);
+      target.restore();
+    };
+
+    const walk = (target, el, inherited) => {
+      if (paintedNodes >= MAX_PAINT_NODES) return;
+      const tag = el.tagName;
+      if (!tag || SKIP_TAGS.has(tag)) return;
+      if (el.matches && el.matches(GLASS_SKIP_SELECTOR)) return;
+
+      const cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return;
+      const opacity = parseFloat(cs.opacity);
+      if (opacity <= 0.01) return;
+
+      const rect = el.getBoundingClientRect();
+      const { blur, other } = readFilter(cs);
+      const spread = inherited.spread + blur * 2.5;
+      const inViewport =
+        rect.width >= 0.5 &&
+        rect.height >= 0.5 &&
+        rect.bottom + spread >= minY &&
+        rect.top - spread <= maxY &&
+        rect.right + spread >= -20 &&
+        rect.left - spread <= viewportWidth + 20;
+      const visible = inViewport && overlapsAny(rect, regions, spread);
+      const clipsChildren = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
+
+      // Skip an entire subtree when it is clipped to a box no glass can see
+      if (rect.width > 0 && rect.height > 0 && !visible && clipsChildren) return;
+
+      const own = ownLinear(cs);
+      const linear = own ? multiply(inherited.linear || [1, 0, 0, 1], own) : inherited.linear;
+      const size = linear ? layoutSize(cs, { w: el.offsetWidth || rect.width, h: el.offsetHeight || rect.height }) : null;
+      const maskImage = visible ? maskImageOf(cs) : '';
+      const isSvg = tag === 'svg' || tag === 'SVG';
+
+      const paintSelf = (into) => {
+        into.save();
+        const base = into.getTransform();
+        if (cs.clipPath && cs.clipPath !== 'none') {
+          inLocalFrame(into, rect, linear, size, (box) => applyClipPath(into, cs.clipPath, box));
+          into.setTransform(base); // Keep the clip, drop the local frame
+        }
+
+        if (visible) {
+          const image = tag === 'IMG' ? readableImage(el) : null;
+          const canDraw =
+            (tag === 'CANVAS' && el !== canvas && el.width > 0 && el.height > 0 && isReadable(el, `${el.width}x${el.height}`)) ||
+            (tag === 'VIDEO' && el.readyState >= 2 && isReadable(el, el.currentSrc));
+          into.save();
+          inLocalFrame(into, rect, linear, size, (box) => {
+            paintBox(into, cs, box, (content) => {
+              if (image) drawFitted(into, image, content, cs.objectFit, cs.objectPosition);
+              else if (canDraw) drawFitted(into, el, content, cs.objectFit, cs.objectPosition);
+              else if (isSvg) {
+                const img = isComplexSvg(el, content.w, content.h) ? svgImage(el, content.w, content.h) : null;
+                if (img) into.drawImage(img, content.x, content.y, content.w, content.h);
+                else drawSvgShapes(into, el, content);
+              }
+            });
+          });
+          into.restore();
+        }
+
+        if (!isSvg && tag !== 'IMG' && tag !== 'CANVAS' && tag !== 'VIDEO') {
+          if (visible) paintPseudo(into, el, cs, '::before', rect, linear, size);
+          into.save();
+          if (clipsChildren) {
+            inLocalFrame(into, rect, linear, size, (box) => {
+              const radii = resolveRadii(cs, box.w, box.h);
+              traceBox(into, boxFor('padding-box', cs, box), radii);
+              into.clip();
+            });
+            into.setTransform(base);
+          }
+          const zoom = !linear ? 1 : Math.abs(linear[1]) < 1e-3 && Math.abs(linear[2]) < 1e-3 ? linear[3] : 0;
+          const next = { linear, spread };
+          for (let child = el.firstChild; child; child = child.nextSibling) {
+            if (child.nodeType === 1) walk(into, child, next);
+            else if (child.nodeType === 3 && visible && zoom > 0 && paintedLines < MAX_TEXT_LINES) {
+              paintedLines += paintTextNode(into, child, cs, overscanY, zoom, (r) => overlapsAny(r, regions, spread));
+            }
+          }
+          into.restore();
+          if (visible) paintPseudo(into, el, cs, '::after', rect, linear, size);
+        }
+        into.restore();
+      };
+
+      target.save();
+      if (opacity < 0.995) target.globalAlpha *= opacity;
+      if (cs.mixBlendMode && cs.mixBlendMode !== 'normal') {
+        target.globalCompositeOperation = cs.mixBlendMode === 'plus-lighter' ? 'lighter' : cs.mixBlendMode;
+      }
+      if (blur || other || maskImage) {
+        const mask = maskImage
+          ? (layer) => {
+              layer.save();
+              inLocalFrame(layer, rect, linear, size, (box) => applyMask(layer, cs, box, env));
+              layer.restore();
+            }
+          : null;
+        paintGroup(target, blur, other, mask, paintSelf);
+      } else {
+        paintSelf(target);
+      }
+      target.restore();
+    };
+
+    if (document.body) {
+      const rootState = { linear: null, spread: 0 };
+      if (canvasCs === rootCs && hasBackground(bodyCs)) {
+        const r = document.body.getBoundingClientRect();
+        paintBox(ctx, bodyCs, { x: r.left, y: r.top + overscanY, w: r.width, h: r.height });
+      }
+      const r = document.body.getBoundingClientRect();
+      paintPseudo(ctx, document.body, bodyCs, '::before', r, null, null);
+      for (let child = document.body.firstElementChild; child; child = child.nextElementSibling) {
+        walk(ctx, child, rootState);
+      }
+      paintPseudo(ctx, document.body, bodyCs, '::after', r, null, null);
+    }
+
     dirty = false;
-    lastCaptureTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const previous = samples;
+    const scrolled = previous && (previous.scrollX !== capturedScrollX || previous.scrollY !== capturedScrollY);
+    version += 1;
+    const current = readSamples();
+    lastCaptureTime = now();
+    lastCaptureMs = lastCaptureTime - startedAt;
+    // A clock ticking near glass must not cost a redraw: skip it when nothing behind glass changed
+    if (previous && current && !scrolled && regionsKey === previous.regionsKey && samePixels(previous, current)) {
+      version -= 1;
+      current.version = version;
+      return version;
+    }
     notify();
     return version;
   }
@@ -862,60 +950,87 @@ export function createBackdropSnapshotter(opts = {}) {
     if (!isBrowser || !el || !canvas || !ctx) {
       return fallbackSampleFromAncestors(el);
     }
-    if (dirty || version === 0) capture();
-    if (tainted) return fallbackSampleFromAncestors(el);
+    // A pending change is captured on schedule; forcing it here would capture once per caller
+    if (version === 0) capture();
+    if (tainted || version === 0) return fallbackSampleFromAncestors(el);
 
     const rect = el.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) {
       return fallbackSampleFromAncestors(el);
     }
 
-    const scrollDeltaY = (window.scrollY || 0) - capturedScrollY;
-    const left = Math.max(0, Math.min(viewportWidth - 1, rect.left));
-    const top = Math.max(0, Math.min(viewportHeight + overscanY * 2 - 1, rect.top + overscanY + scrollDeltaY));
-    const right = Math.max(left + 1, Math.min(viewportWidth, rect.right));
-    const bottom = Math.max(top + 1, Math.min(viewportHeight + overscanY * 2, rect.bottom + overscanY + scrollDeltaY));
+    const pixels = readSamples();
+    if (!pixels) return fallbackSampleFromAncestors(el);
 
-    const sx = Math.max(0, Math.floor(left * scale));
-    const sy = Math.max(0, Math.floor(top * scale));
-    const sw = Math.max(1, Math.min(canvas.width - sx, Math.ceil((right - left) * scale)));
-    const sh = Math.max(1, Math.min(canvas.height - sy, Math.ceil((bottom - top) * scale)));
+    // Average the area behind the element from the shared low-resolution copy
+    const kx = pixels.width / viewportWidth;
+    const ky = pixels.height / (viewportHeight + overscanY * 2);
+    const offsetY = overscanY + (window.scrollY || 0) - capturedScrollY;
+    const clampTo = (v, max) => Math.max(0, Math.min(max, v));
+    const x0 = clampTo(Math.floor(rect.left * kx), pixels.width - 1);
+    const y0 = clampTo(Math.floor((rect.top + offsetY) * ky), pixels.height - 1);
+    const x1 = Math.max(x0 + 1, clampTo(Math.ceil(rect.right * kx), pixels.width));
+    const y1 = Math.max(y0 + 1, clampTo(Math.ceil((rect.bottom + offsetY) * ky), pixels.height));
 
-    try {
-      const data = ctx.getImageData(sx, sy, sw, sh).data;
-      let rSum = 0;
-      let gSum = 0;
-      let bSum = 0;
-      let count = 0;
-      const stepX = Math.max(1, Math.floor(sw / 5));
-      const stepY = Math.max(1, Math.floor(sh / 5));
-
-      for (let py = 0; py < sh; py += stepY) {
-        for (let px = 0; px < sw; px += stepX) {
-          const idx = (py * sw + px) * 4;
-          rSum += data[idx];
-          gSum += data[idx + 1];
-          bSum += data[idx + 2];
-          count += 1;
-        }
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const i = (y * pixels.width + x) * 4;
+        r += pixels.data[i];
+        g += pixels.data[i + 1];
+        b += pixels.data[i + 2];
       }
-
-      if (count > 0) {
-        return computeSampleResult(
-          rSum / count,
-          gSum / count,
-          bSum / count,
-          el.dataset?.glgTone || null
-        );
-      }
-    } catch {
-      tainted = true;
     }
-
-    return fallbackSampleFromAncestors(el);
+    const count = (x1 - x0) * (y1 - y0);
+    return computeSampleResult(r / count, g / count, b / count, el.dataset?.glgTone || null);
   }
 
-  // ── Lifecycle Listeners (Zero-polling, wake only on changes) ──
+  /** Reads the snapshot back once per capture; a readback per surface would stall the main thread. */
+  function readSamples() {
+    if (samples && samples.version === version) return samples;
+    const width = Math.max(1, Math.round(canvas.width / 8));
+    const height = Math.max(1, Math.round(canvas.height / 8));
+    if (!sampler) sampler = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!sampler) return null;
+    if (sampler.canvas.width !== width || sampler.canvas.height !== height) {
+      sampler.canvas.width = width;
+      sampler.canvas.height = height;
+    }
+    try {
+      sampler.imageSmoothingQuality = 'medium';
+      sampler.drawImage(canvas, 0, 0, width, height);
+      samples = {
+        version,
+        width,
+        height,
+        scrollX: capturedScrollX,
+        scrollY: capturedScrollY,
+        regionsKey,
+        data: sampler.getImageData(0, 0, width, height).data,
+      };
+      return samples;
+    } catch {
+      tainted = true;
+      sampler = null;
+      return null;
+    }
+  }
+
+  // ── Lifecycle Listeners (zero polling: wake only when what glass sees may have changed) ──
+
+  /** True when a changed node sits close enough to glass to alter what it refracts. */
+  const isNearGlass = (node) => {
+    const el = node instanceof Element ? node : node?.parentElement;
+    if (!el || isInsideGlass(el)) return false;
+    const regions = surfaceRegions(REFRACTION_REACH_PX, REFRACTION_REACH_PX);
+    if (!regions) return true;
+    if (!regions.length) return false;
+    const r = el.getBoundingClientRect();
+    return (r.width === 0 && r.height === 0) || overlapsAny(r, regions);
+  };
+
   const onResize = () => {
     if (!isBrowser) return;
     const nw = Math.max(1, window.innerWidth || 1280);
@@ -926,69 +1041,88 @@ export function createBackdropSnapshotter(opts = {}) {
   };
   const onSeedChange = () => scheduleCapture(16);
   const onMediaLoad = (e) => {
-    if (e.target && e.target.tagName === 'IMG' && !isInsideGlass(e.target)) {
-      scheduleCapture(32);
-    }
+    const tag = e.target?.tagName;
+    if ((tag === 'IMG' || tag === 'VIDEO') && !isInsideGlass(e.target)) scheduleCapture(32);
   };
   const onVisibilityChange = () => {
     if (!document.hidden && dirty && !destroyed) {
       scheduleCapture(16);
     }
   };
+  // Colors and positions settle only when a transition ends; refresh once more at that point
+  const onMotionEnd = (e) => {
+    if (version > 0 && isNearGlass(e.target)) scheduleCapture(16);
+  };
+  const onFontsLoaded = () => {
+    if (version > 0) scheduleCapture(16);
+  };
 
   let themeObserver = null;
+  let treeObserver = null;
   let scrollSettleTimer = null;
 
-  const onScroll = () => {
-    const dy = Math.abs((window.scrollY || 0) - capturedScrollY);
-    if (dy > overscanY * 0.65) {
-      // Never block scroll with a synchronous DOM walk; throttle via scheduleCapture.
-      scheduleCapture(48);
-    } else {
-      if (scrollSettleTimer) window.clearTimeout(scrollSettleTimer);
-      scrollSettleTimer = window.setTimeout(() => {
-        scrollSettleTimer = null;
-        if (!destroyed && Math.abs((window.scrollY || 0) - capturedScrollY) > 4) {
-          scheduleCapture(0);
-        }
-      }, 140);
+  const settleCapture = () => {
+    if (scrollSettleTimer) window.clearTimeout(scrollSettleTimer);
+    scrollSettleTimer = window.setTimeout(() => {
+      scrollSettleTimer = null;
+      if (!destroyed) scheduleCapture(0);
+    }, 140);
+  };
+
+  const onScroll = (e) => {
+    const scroller = e.target;
+    if (scroller && scroller !== document && scroller !== window) {
+      // Inner scroll pane: its content moved relative to the viewport
+      if (version > 0 && !isInsideGlass(scroller)) {
+        scheduleCapture(48);
+        settleCapture();
+      }
+      return;
     }
+    const dy = Math.abs((window.scrollY || 0) - capturedScrollY);
+    // Never block scroll with a synchronous DOM walk; throttle via scheduleCapture.
+    if (dy > overscanY * 0.65) scheduleCapture(48);
+    settleCapture();
   };
 
   if (isBrowser) {
     window.addEventListener('resize', onResize, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener('glg:seedchange', onSeedChange);
     document.addEventListener('load', onMediaLoad, true);
+    document.addEventListener('loadeddata', onMediaLoad, true);
+    document.addEventListener('transitionend', onMotionEnd, { passive: true });
+    document.addEventListener('animationend', onMotionEnd, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
+    document.fonts?.addEventListener?.('loadingdone', onFontsLoaded);
 
     if (typeof MutationObserver !== 'undefined') {
-      themeObserver = new MutationObserver((mutations) => {
-        for (const m of mutations) {
-          if (m.type === 'attributes') {
-            scheduleCapture(16);
+      themeObserver = new MutationObserver(() => scheduleCapture(16));
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme', 'data-glg-seed', 'class', 'style'],
+      });
+
+      // Observe from <html> so the watch survives routers that replace <body>
+      treeObserver = new MutationObserver((mutations) => {
+        if (version === 0 || dirty) return;
+        for (let i = 0; i < Math.min(mutations.length, 24); i += 1) {
+          const m = mutations[i];
+          if (m.target === document.documentElement && m.type === 'attributes') continue;
+          if (m.type === 'childList' && isGlassOnlyMutation(m)) continue;
+          if (isNearGlass(m.target)) {
+            scheduleCapture(32);
             return;
-          }
-          if (m.type === 'childList') {
-            if (isGlassOnlyMutation(m)) continue;
-            const target = m.target instanceof Element ? m.target : null;
-            if (target && !isInsideGlass(target) && (target.hasAttribute('data-glg-backdrop') || target.closest?.('[data-glg-backdrop]'))) {
-              scheduleCapture(32);
-              return;
-            }
           }
         }
       });
-      themeObserver.observe(document.documentElement, {
+      treeObserver.observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        characterData: true,
         attributes: true,
-        attributeFilter: ['data-theme', 'data-glg-seed', 'class'],
+        attributeFilter: ['class', 'style', 'src', 'srcset', 'hidden', 'open', 'data-theme', 'd', 'fill'],
       });
-      if (document.body) {
-        themeObserver.observe(document.body, {
-          childList: true,
-          subtree: true,
-        });
-      }
     }
   }
 
@@ -1017,6 +1151,9 @@ export function createBackdropSnapshotter(opts = {}) {
     get capturedScrollY() {
       return capturedScrollY;
     },
+    get lastCaptureMs() {
+      return lastCaptureMs;
+    },
     capture,
     setSurfaceRectsProvider(fn) {
       surfaceRectsProvider = typeof fn === 'function' ? fn : null;
@@ -1029,7 +1166,7 @@ export function createBackdropSnapshotter(opts = {}) {
     },
     sampleElementBackdrop,
     getTextureSource() {
-      if (dirty || version === 0) capture();
+      if (version === 0) capture();
       return canvas;
     },
     subscribe(fn) {
@@ -1049,13 +1186,19 @@ export function createBackdropSnapshotter(opts = {}) {
       }
       if (isBrowser) {
         window.removeEventListener('resize', onResize);
-        window.removeEventListener('scroll', onScroll);
+        document.removeEventListener('scroll', onScroll, { capture: true });
         window.removeEventListener('glg:seedchange', onSeedChange);
         document.removeEventListener('load', onMediaLoad, true);
+        document.removeEventListener('loadeddata', onMediaLoad, true);
+        document.removeEventListener('transitionend', onMotionEnd);
+        document.removeEventListener('animationend', onMotionEnd);
         document.removeEventListener('visibilitychange', onVisibilityChange);
+        document.fonts?.removeEventListener?.('loadingdone', onFontsLoaded);
       }
       themeObserver?.disconnect();
+      treeObserver?.disconnect();
       themeObserver = null;
+      treeObserver = null;
       listeners.clear();
       surfaceRectsProvider = null;
       if (canvas) {

@@ -815,6 +815,9 @@ canvas[data-glg-engine-canvas] {
   --glg-adaptive-ink: #1f1f1f;
   --glg-adaptive-ink-muted: #444746;
   --glg-adaptive-rim: rgba(255, 255, 255, 0.88);
+  /* Tier 2/3 fills must follow the ink, or light text lands on light glass */
+  --glg-glass-card-bg: rgba(255, 255, 255, 0.72);
+  --glg-glass-bar-bg: rgba(248, 250, 255, 0.74);
 }
 
 [data-glg-tone='dark']:not(.glg-btn-filled):not(.glg-btn-tinted):not(.glg-btn-tonal):not(.glg-btn-error):not(.glg-glass-tinted):not(.glg-action-pill):not(.glg-fab) {
@@ -822,6 +825,10 @@ canvas[data-glg-engine-canvas] {
   --glg-adaptive-ink: #f3f6fc;
   --glg-adaptive-ink-muted: #c4c7c5;
   --glg-adaptive-rim: rgba(255, 255, 255, 0.32);
+  --glg-glass-card-bg: rgba(20, 26, 38, 0.6);
+  --glg-glass-bar-bg: rgba(20, 26, 38, 0.62);
+  --glg-glass-border: rgba(255, 255, 255, 0.2);
+  --glg-glass-rim-top: rgba(255, 255, 255, 0.42);
 }
 
 /* ── Motion Preset Hooks (Full Fluidity by Default; Opt-in Calibrated & Quick) ── */

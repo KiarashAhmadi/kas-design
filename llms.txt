@@ -1,41 +1,41 @@
 # Google Liquid Glass (kas-design)
 
-> Framework-agnostic optical Liquid Glass design system combining a shared zero-dependency WebGL2 SDF refraction engine (`0%` idle GPU, automatic WebGL2 -> Dynamic SDF SVG -> Calibrated CSS -> Solid degradation), full fluid spring physics by default (`fluid` / `calibrated` / `quick`), OKLCH Material 3 Dynamic Color (`>= 4.5:1` WCAG AA), and a complete 22-verb component kit for both Vanilla ES modules and React 19 + Tailwind v4 via shadcn registry.
+> Real optical glass (WebGL2 refraction, liquid merging) and spring physics in Google Material 3 Expressive style. Plain browser JavaScript and CSS: it works the same in every language and framework that renders to a browser or webview, and favors none.
 
-## Golden Rule for AI Agents
+## Rules for AI Agents
 
-- **Install or copy verbatim — never re-implement shaders, SVG displacement maps, spring solvers, ARIA focus traps, or glass CSS from prose.**
-- **Tonal hierarchy first, optical glass second:** Never apply glass to structural sidebars/panes and never nest glass-on-glass.
-- **Zero external UI/a11y dependencies:** Both Vanilla and React 19 wrap our shared zero-dep `core/` + `components/` + `a11y.js` (no Radix, no Base UI, no framer-motion).
+- **Choose the stack yourself.** Keep an existing project on its stack; for a new one, pick what suits the product. There is no default or recommended framework.
+- **Use the shipped engine unmodified.** Never write your own shaders, displacement filters, `backdrop-filter`, springs, or focus traps.
+- **Finish with the audit.** `skills/google-liquid-glass/scripts/audit-glass.mjs <project> --url <running app>` must exit 0.
+- **Tonal first, glass second.** No glass on sidebars or data panes, and no glass on glass.
 
-## Quick Install
+## Quick Start (any stack)
 
-### React 19 + Tailwind v4 (shadcn Registry)
+Copy `skills/google-liquid-glass/resources/` into a folder the project serves or bundles, then:
 
-```bash
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/all.json
-# Or install core + individual verbs:
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/core.json
-npx shadcn@latest add https://kiarashahmadi.github.io/kas-design/r/glass-button.json
+```html
+<link rel="stylesheet" href="/google-liquid-glass/components/components.css" />
+<script type="module">
+  import { mountGlass } from '/google-liquid-glass/components/index.js';
+  mountGlass();
+</script>
 ```
-
-### Vanilla HTML / Vue / Svelte / Angular
-
-Copy `skills/google-liquid-glass/resources/{tokens.css,glass-refraction.svg,core/*,components/*}` verbatim, load `components/components.css`, and call `initGoogleLiquidGlass()` + `initAllComponents()`.
 
 ## Core Documentation
 
-- [Agent Skill Runbook (SKILL.md)](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/SKILL.md): Five non-negotiable rules, verbatim install workflow, 22-verb matrix, and verification audit
+- [Agent Skill Runbook (SKILL.md)](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/SKILL.md): Stack choice, setup, design rules, 22-verb matrix, and finish line
+- [Glass Quality Bar](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/glass-quality.md): What real glass does, backdrop recipes, banned shortcuts, and the audit
+- [Stack Integration](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/stack-integration.md): Setup, events, and state for any language or framework
 - [Design Tokens & Optical Engine](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/design-tokens.md): Google Blue `#0B57D0` + OKLCH Dynamic Color seeds, optical tiers, spring presets, and 4-color Google sweep tokens
-- [22-Verb Component Cookbook](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/components.md): Vanilla ES, declarative HTML, React 19 JSX, shadcn slugs, ARIA contracts, and M3 UX copy
+- [22-Verb Component Cookbook](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/components.md): HTML and JavaScript for every component, ARIA contracts, and UX copy
 - [Google Workspace Layout Patterns](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/layout-patterns.md): Adaptive shells, WebGL2 stacking rules (no `isolation: isolate` traps), `< 6px` cohesion vs `>= 8px` gaps
 - [Interactive Zero-Build Showcase](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/examples/showcase.html): Live refraction stages, cohesion drag-to-melt sandbox, optics/color/tier controls, and all 22 verbs
-- [Full Agent Compendium (llms-full.txt)](https://kiarashahmadi.github.io/kas-design/llms-full.txt): Single-file complete documentation and registry reference
-- [shadcn Registry Manifest](https://github.com/KiarashAhmadi/kas-design/blob/main/registry/registry.json): Machine-readable index of all 31 registry items
+- [Full Agent Compendium (llms-full.txt)](https://github.com/KiarashAhmadi/kas-design/blob/main/llms-full.txt): Single-file complete documentation and registry reference
+- [Registry for the optional React adapter](https://github.com/KiarashAhmadi/kas-design/blob/main/registry/registry.json): Machine-readable index of all 31 registry items
 
 ## 22-Verb Component Matrix
 
-| # | Verb | Category | Component(s) | shadcn Slug(s) | Material Role |
+| # | Verb | Category | Component(s) | Slug(s) | Material Role |
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | 1 | **Press** | actions | `GlassButton` | `glass-button` | Clear / Tinted Optical Glass or M3 Tonal |
 | 2 | **Create** | actions | `GlassFAB` | `glass-fab` | Tinted Primary Container Glass |
@@ -60,44 +60,44 @@ Copy `skills/google-liquid-glass/resources/{tokens.css,glass-refraction.svg,core
 | 21 | **Browse** | overlays | `GlassCarousel` | `glass-carousel` | Tonal / Media Slides + Clear Optical Glass Nav Controls |
 | 22 | **Sweep** | overlays | `sweepPage` | `sweep-page` | 4-Color Google Translucent Optical Glass Veil |
 
-## shadcn Registry URLs
+## Optional React Adapter (Registry URLs)
 
 ### Bundles
 
-- [tokens](https://kiarashahmadi.github.io/kas-design/r/tokens.json): Material 3 Google Blue light/dark tonal tokens, optical tier hooks, dual-family spring tokens, and calibrated SDF SVG refraction filters.
-- [core](https://kiarashahmadi.github.io/kas-design/r/core.json): Zero-dependency Tier 1 WebGL2 SDF lens engine (0% idle GPU), live DOM backdrop snapshotter, Tier 2/3 fallbacks, fluid spring physics, OKLCH Dynamic Color generator, shared a11y core, GlassProvider, GlassSurface, and GlassCohesionGroup.
-- [actions](https://kiarashahmadi.github.io/kas-design/r/actions.json): All 10 Actions & Navigation components (8 verbs): GlassButton, GlassFAB, GlassActionPill, GlassButtonGroup, GlassTabs, GlassLens, GlassBadge, GlassSlideToConfirm, GlassCard, and TonalCard.
-- [inputs](https://kiarashahmadi.github.io/kas-design/r/inputs.json): All 7 Inputs & Controls components (6 verbs): GlassSwitch, GlassCheckbox, GlassSlider, GlassCounter, GlassInput, GlassSearch, and GlassDateReel.
-- [overlays](https://kiarashahmadi.github.io/kas-design/r/overlays.json): All Overlays & Transitions (8 verbs): GlassPopup, GlassSelect, GlassDropdownMenu, GlassPopover, GlassMenu, GlassDialog, GlassAccordion, GlassToaster + useToast, GlassCarousel, and 4-color Google sweepPage.
-- [all](https://kiarashahmadi.github.io/kas-design/r/all.json): Installs the complete Google Liquid Glass design system: optical WebGL2/SVG/CSS engine, fluid physics, Dynamic Color, shared a11y core, tokens, all 22 verbs / 25 components, and unified React 19 barrel.
+- [tokens](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/tokens.json): Material 3 Google Blue light/dark tonal tokens, optical tier hooks, dual-family spring tokens, and calibrated SDF SVG refraction filters.
+- [core](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/core.json): Zero-dependency Tier 1 WebGL2 SDF lens engine (0% idle GPU), live DOM backdrop snapshotter, Tier 2/3 fallbacks, fluid spring physics, OKLCH Dynamic Color generator, shared a11y core, GlassProvider, GlassSurface, and GlassCohesionGroup.
+- [actions](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/actions.json): All 10 Actions & Navigation components (8 verbs): GlassButton, GlassFAB, GlassActionPill, GlassButtonGroup, GlassTabs, GlassLens, GlassBadge, GlassSlideToConfirm, GlassCard, and TonalCard.
+- [inputs](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/inputs.json): All 7 Inputs & Controls components (6 verbs): GlassSwitch, GlassCheckbox, GlassSlider, GlassCounter, GlassInput, GlassSearch, and GlassDateReel.
+- [overlays](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/overlays.json): All Overlays & Transitions (8 verbs): GlassPopup, GlassSelect, GlassDropdownMenu, GlassPopover, GlassMenu, GlassDialog, GlassAccordion, GlassToaster + useToast, GlassCarousel, and 4-color Google sweepPage.
+- [all](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/all.json): Installs the complete Google Liquid Glass design system: optical WebGL2/SVG/CSS engine, fluid physics, Dynamic Color, shared a11y core, tokens, all 22 verbs / 25 components, and unified React 19 barrel.
 
 ### Individual Components (25 Slugs)
 
-- [glass-button](https://kiarashahmadi.github.io/kas-design/r/glass-button.json) (**Press** — GlassButton): Single action or CTA link across Material 3 + optical glass emphasis tiers (clear, tinted, filled, tonal, outlined, text, error) with pill-to-squircle morphing and fluid physics.
-- [glass-fab](https://kiarashahmadi.github.io/kas-design/r/glass-fab.json) (**Create** — GlassFAB): Primary screen creation action (56px squircle with 16px radius or Extended FAB pill with collapse-on-scroll) in tinted primary-container optical glass.
-- [glass-action-pill](https://kiarashahmadi.github.io/kas-design/r/glass-action-pill.json) (**Commit** — GlassActionPill): Single hero async commit pill (idle -> loading -> success | error) with real WebGL2 SDF smooth-min droplet merge and ARIA live status announcements.
-- [glass-button-group](https://kiarashahmadi.github.io/kas-design/r/glass-button-group.json) (**Share** — GlassButtonGroup): Connected segmented toolbar or split-button group (2–5 related actions) with outer full and morphing inner corners, cohesion linking, and roving keyboard navigation.
-- [glass-tabs](https://kiarashahmadi.github.io/kas-design/r/glass-tabs.json) (**Travel** — GlassTabs & GlassLens): Switch 2–5 views or timeframes in place with a spring-driven clear refractive travelling glass lens and velocity-coupled liquid stretch.
-- [glass-badge](https://kiarashahmadi.github.io/kas-design/r/glass-badge.json) (**Tag** — GlassBadge): Concise sentence-case status badge, selectable/dismissible 8px filter chip, or tabular numeric counter pill (99+ cap) with optional clear optical glass.
-- [glass-slide-to-confirm](https://kiarashahmadi.github.io/kas-design/r/glass-slide-to-confirm.json) (**Confirm** — GlassSlideToConfirm): High-stakes drag-to-confirm track with magnifying clear refractive glass lens thumb, spring snap-back below threshold, and accessible keyboard slider contract.
-- [glass-card](https://kiarashahmadi.github.io/kas-design/r/glass-card.json) (**Hold** — GlassCard & TonalCard): Optical refractive GlassCard (with automatic nested glass-on-glass downgrade) for vivid backdrops, paired with Material 3 TonalCard for structured workspace data.
-- [glass-switch](https://kiarashahmadi.github.io/kas-design/r/glass-switch.json) (**Flip** — GlassSwitch): Immediate binary toggle (`role="switch"`) with drag-to-toggle support and a stretchable magnifying clear refractive lens knob.
-- [glass-checkbox](https://kiarashahmadi.github.io/kas-design/r/glass-checkbox.json) (**Tick** — GlassCheckbox): Checked, unchecked, and indeterminate (`aria-checked="mixed"`) selection control with morphing tonal border, animated SVG stroke, and refractive press bloom.
-- [glass-slider](https://kiarashahmadi.github.io/kas-design/r/glass-slider.json) (**Slide** — GlassSlider): Continuous range slider (`role="slider"`) with magnifying clear refractive lens thumb, velocity-tilting floating value bubble, and optional step ticks.
-- [glass-counter](https://kiarashahmadi.github.io/kas-design/r/glass-counter.json) (**Slide** — GlassCounter): Stepped numeric counter (`role="spinbutton"`) with rolling tabular-nums digits, < 6px cohesive glass buttons (`attachCohesionGroup`), and elastic min/max bounce.
-- [glass-input](https://kiarashahmadi.github.io/kas-design/r/glass-input.json) (**Type** — GlassInput): Material 3 outlined/filled text field with floating label, budding clear droplet clear button (`linkGlassPair`), and damped horizontal invalid shake.
-- [glass-search](https://kiarashahmadi.github.io/kas-design/r/glass-search.json) (**Search** — GlassSearch): 56px Google search pill (`role="combobox"`) with organically budding scope-chip droplets and quick-result listbox supporting sync/async queries.
-- [glass-date-reel](https://kiarashahmadi.github.io/kas-design/r/glass-date-reel.json) (**Roll** — GlassDateReel): Momentum scroll-wheel date, time, and custom-column picker with central magnifying clear glass lens bar, tabular-nums, and 0% idle RAF spring snap.
-- [glass-popup](https://kiarashahmadi.github.io/kas-design/r/glass-popup.json) (**Unfold** — GlassPopup): Unified anchored floating overlay engine with 12 placements, collision flip + viewport shift, Escape/outside dismiss, focus restore, and SDF liquid neck stretch.
-- [glass-select](https://kiarashahmadi.github.io/kas-design/r/glass-select.json) (**Choose** — GlassSelect): Single-option combobox/listbox built on GlassPopup with SDF liquid neck bridge connecting trigger pill to options list and buffered typeahead.
-- [glass-dropdown-menu](https://kiarashahmadi.github.io/kas-design/r/glass-dropdown-menu.json) (**Command** — GlassDropdownMenu): Anchored command dropdown menu (`role="menu"`) with icons, keyboard shortcuts, checkbox/radio items, destructive styling, and roving keyboard navigation.
-- [glass-popover](https://kiarashahmadi.github.io/kas-design/r/glass-popover.json) (**Unfold** — GlassPopover): Contextual high-frost glass floating panel for rich controls, details, and focused mini-forms with optional header, close button, and focus trap.
-- [glass-menu](https://kiarashahmadi.github.io/kas-design/r/glass-menu.json) (**Command** — GlassMenu): Right-click / Shift+F10 context menu and cascading submenus with hover-intent timing, ArrowRight/ArrowLeft navigation, and clean dismissal.
-- [glass-dialog](https://kiarashahmadi.github.io/kas-design/r/glass-dialog.json) (**Rise** — GlassDialog): Focused 28px high-frost modal dialog + scrim with keyboard focus trap and strict Google Material 3 trailing-right sentence-case action verbs.
-- [glass-accordion](https://kiarashahmadi.github.io/kas-design/r/glass-accordion.json) (**Expand** — GlassAccordion): Progressive disclosure stack whose expanded tonal card parts apart and morphs into elevated optical frosted glass with spring height animation.
-- [glass-toaster](https://kiarashahmadi.github.io/kas-design/r/glass-toaster.json) (**Arrive** — GlassToaster & useToast): Stacking inverse/frosted glass notification queue with hover fan-out, timer pause, swipe-to-dismiss, Undo action, error persistence, subtle page-lean, and React useToast hook.
-- [glass-carousel](https://kiarashahmadi.github.io/kas-design/r/glass-carousel.json) (**Browse** — GlassCarousel): Spring-snapping horizontal card carousel with pointer momentum drag, edge rubber-band, clear optical glass nav controls, and pill-lens indicators.
-- [sweep-page](https://kiarashahmadi.github.io/kas-design/r/sweep-page.json) (**Sweep** — sweepPage): Four-color Google Blue/Red/Yellow/Green translucent optical glass veil transition calling `onMidpoint()` at peak coverage, with instant crossfade under reduced motion.
+- [glass-button](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-button.json) (**Press** — GlassButton): Single action or CTA link across Material 3 + optical glass emphasis tiers (clear, tinted, filled, tonal, outlined, text, error) with pill-to-squircle morphing and fluid physics.
+- [glass-fab](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-fab.json) (**Create** — GlassFAB): Primary screen creation action (56px squircle with 16px radius or Extended FAB pill with collapse-on-scroll) in tinted primary-container optical glass.
+- [glass-action-pill](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-action-pill.json) (**Commit** — GlassActionPill): Single hero async commit pill (idle -> loading -> success | error) with real WebGL2 SDF smooth-min droplet merge and ARIA live status announcements.
+- [glass-button-group](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-button-group.json) (**Share** — GlassButtonGroup): Connected segmented toolbar or split-button group (2–5 related actions) with outer full and morphing inner corners, cohesion linking, and roving keyboard navigation.
+- [glass-tabs](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-tabs.json) (**Travel** — GlassTabs & GlassLens): Switch 2–5 views or timeframes in place with a spring-driven clear refractive travelling glass lens and velocity-coupled liquid stretch.
+- [glass-badge](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-badge.json) (**Tag** — GlassBadge): Concise sentence-case status badge, selectable/dismissible 8px filter chip, or tabular numeric counter pill (99+ cap) with optional clear optical glass.
+- [glass-slide-to-confirm](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-slide-to-confirm.json) (**Confirm** — GlassSlideToConfirm): High-stakes drag-to-confirm track with magnifying clear refractive glass lens thumb, spring snap-back below threshold, and accessible keyboard slider contract.
+- [glass-card](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-card.json) (**Hold** — GlassCard & TonalCard): Optical refractive GlassCard (with automatic nested glass-on-glass downgrade) for vivid backdrops, paired with Material 3 TonalCard for structured workspace data.
+- [glass-switch](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-switch.json) (**Flip** — GlassSwitch): Immediate binary toggle (`role="switch"`) with drag-to-toggle support and a stretchable magnifying clear refractive lens knob.
+- [glass-checkbox](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-checkbox.json) (**Tick** — GlassCheckbox): Checked, unchecked, and indeterminate (`aria-checked="mixed"`) selection control with morphing tonal border, animated SVG stroke, and refractive press bloom.
+- [glass-slider](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-slider.json) (**Slide** — GlassSlider): Continuous range slider (`role="slider"`) with magnifying clear refractive lens thumb, velocity-tilting floating value bubble, and optional step ticks.
+- [glass-counter](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-counter.json) (**Slide** — GlassCounter): Stepped numeric counter (`role="spinbutton"`) with rolling tabular-nums digits, < 6px cohesive glass buttons (`attachCohesionGroup`), and elastic min/max bounce.
+- [glass-input](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-input.json) (**Type** — GlassInput): Material 3 outlined/filled text field with floating label, budding clear droplet clear button (`linkGlassPair`), and damped horizontal invalid shake.
+- [glass-search](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-search.json) (**Search** — GlassSearch): 56px Google search pill (`role="combobox"`) with organically budding scope-chip droplets and quick-result listbox supporting sync/async queries.
+- [glass-date-reel](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-date-reel.json) (**Roll** — GlassDateReel): Momentum scroll-wheel date, time, and custom-column picker with central magnifying clear glass lens bar, tabular-nums, and 0% idle RAF spring snap.
+- [glass-popup](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-popup.json) (**Unfold** — GlassPopup): Unified anchored floating overlay engine with 12 placements, collision flip + viewport shift, Escape/outside dismiss, focus restore, and SDF liquid neck stretch.
+- [glass-select](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-select.json) (**Choose** — GlassSelect): Single-option combobox/listbox built on GlassPopup with SDF liquid neck bridge connecting trigger pill to options list and buffered typeahead.
+- [glass-dropdown-menu](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-dropdown-menu.json) (**Command** — GlassDropdownMenu): Anchored command dropdown menu (`role="menu"`) with icons, keyboard shortcuts, checkbox/radio items, destructive styling, and roving keyboard navigation.
+- [glass-popover](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-popover.json) (**Unfold** — GlassPopover): Contextual high-frost glass floating panel for rich controls, details, and focused mini-forms with optional header, close button, and focus trap.
+- [glass-menu](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-menu.json) (**Command** — GlassMenu): Right-click / Shift+F10 context menu and cascading submenus with hover-intent timing, ArrowRight/ArrowLeft navigation, and clean dismissal.
+- [glass-dialog](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-dialog.json) (**Rise** — GlassDialog): Focused 28px high-frost modal dialog + scrim with keyboard focus trap and strict Google Material 3 trailing-right sentence-case action verbs.
+- [glass-accordion](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-accordion.json) (**Expand** — GlassAccordion): Progressive disclosure stack whose expanded tonal card parts apart and morphs into elevated optical frosted glass with spring height animation.
+- [glass-toaster](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-toaster.json) (**Arrive** — GlassToaster & useToast): Stacking inverse/frosted glass notification queue with hover fan-out, timer pause, swipe-to-dismiss, Undo action, error persistence, subtle page-lean, and React useToast hook.
+- [glass-carousel](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/glass-carousel.json) (**Browse** — GlassCarousel): Spring-snapping horizontal card carousel with pointer momentum drag, edge rubber-band, clear optical glass nav controls, and pill-lens indicators.
+- [sweep-page](https://raw.githubusercontent.com/KiarashAhmadi/kas-design/main/registry/r/sweep-page.json) (**Sweep** — sweepPage): Four-color Google Blue/Red/Yellow/Green translucent optical glass veil transition calling `onMidpoint()` at peak coverage, with instant crossfade under reduced motion.
 
 ## Dynamic Color Seed Presets (`GOOGLE_SEED_PRESETS`)
 
