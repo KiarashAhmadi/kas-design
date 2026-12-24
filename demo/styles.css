@@ -91,6 +91,10 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  /* Disable native rubber-band and stretch overscroll across the viewport and its scroll
+     containers: the compositor shifts DOM labels past scroll bounds without moving the fixed
+     WebGL canvases behind them. */
+  overscroll-behavior: none;
 }
 
 body {
@@ -1186,7 +1190,7 @@ kbd {
   border-radius: 12px;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
   mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
 }
@@ -1265,6 +1269,7 @@ kbd {
   max-height: min(420px, calc(100vh - 32px));
   padding: 6px;
   overflow-y: auto;
+  overscroll-behavior: none;
   border-radius: 16px;
   outline: 0;
 }
@@ -1726,6 +1731,7 @@ kbd {
   max-height: calc(100% - 200px);
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: none;
   border-radius: 24px;
   box-shadow: var(--shadow-2);
 }
@@ -1788,7 +1794,7 @@ kbd {
   top: 88px;
   padding: 0 16px 24px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 
 .sheet {
@@ -1825,6 +1831,7 @@ kbd {
 .pg-nav {
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior: none;
   scrollbar-width: none;
 }
 
