@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-render="rest">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Wallpaper studio · Google Liquid Glass</title>
+    <meta name="description" content="Design a wallpaper under real optical glass. An interactive demo of Google Liquid Glass with a playground of all 22 interaction patterns." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b57d0'/%3E%3Crect x='7' y='9' width='18' height='14' rx='7' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,GRAD,ROND@6..144,300..700,-50..100,0..100&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,-25..200&display=block"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="base" aria-hidden="true"></canvas>
+
+    <div id="app">
+      <header id="topbar">
+        <div class="top-start">
+          <div class="brand" data-glass="bar">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Wallpaper studio</span>
+          </div>
+          <div class="tabs" id="nav" role="tablist" aria-label="View" data-plate data-c="tabs">
+            <span class="lens" data-glass="lens"></span>
+            <button class="tab" type="button" role="tab" data-value="studio" aria-selected="true" aria-controls="studio"><span class="ms" aria-hidden="true">wallpaper</span>Studio</button>
+            <button class="tab" type="button" role="tab" data-value="playground" aria-selected="false" aria-controls="playground"><span class="ms" aria-hidden="true">science</span>Playground</button>
+          </div>
+        </div>
+
+        <div class="search" id="search"></div>
+
+        <div class="top-end">
+          <button class="btn btn-icon only-small" id="tune-btn" type="button" data-glass="clear" aria-label="Design settings" aria-controls="inspector" aria-expanded="false"><span class="ms" aria-hidden="true">tune</span></button>
+          <button class="btn btn-icon" id="favorites-btn" type="button" data-glass="clear" aria-label="Favorites">
+            <span class="ms" aria-hidden="true">favorite</span>
+            <span class="count mono" id="favorites-count" hidden>0</span>
+          </button>
+          <button class="btn btn-icon" id="theme-btn" type="button" data-glass="clear" aria-label="Switch to dark theme"><span class="ms" aria-hidden="true">dark_mode</span></button>
+          <button class="btn btn-icon" id="more-btn" type="button" data-glass="clear" aria-label="More options" aria-haspopup="menu"><span class="ms" aria-hidden="true">more_vert</span></button>
+        </div>
+      </header>
+
+      <section class="view" id="studio" role="tabpanel" aria-label="Studio">
+        <div id="artboard" tabindex="0" role="group" aria-describedby="artboard-help"></div>
+        <p class="sr" id="artboard-help">Drag to move the wallpaper. Scroll or use plus and minus to zoom. Arrow keys move it, zero resets the view, and the menu key opens more actions.</p>
+
+        <aside class="panel" id="inspector" aria-label="Design settings" data-plate data-clip>
+          <div>
+            <h2 class="title-m">Design</h2>
+            <p class="body-s muted" id="art-name"></p>
+          </div>
+          <div class="panel-group" id="palettes" role="radiogroup" aria-labelledby="palettes-label">
+            <span class="panel-label" id="palettes-label">Palette</span>
+          </div>
+          <div class="slider" id="detail" data-c="slider" data-label="Detail" data-min="0" data-max="100" data-value="50" data-unit="%"></div>
+          <div class="slider" id="angle" data-c="slider" data-label="Angle" data-min="-45" data-max="45" data-value="0" data-unit="°"></div>
+          <label class="switch" id="grain" data-c="switch">
+            <span>Paper grain</span>
+            <input class="sr" type="checkbox" role="switch" />
+            <span class="switch-track" data-plate><span class="switch-knob" data-glass="lens"></span></span>
+          </label>
+          <div class="select" id="size" data-label="Export size"></div>
+          <div class="panel-foot">
+            <button class="btn btn-text" id="reset-btn" type="button"><span class="ms" aria-hidden="true">center_focus_strong</span>Reset view</button>
+          </div>
+        </aside>
+
+        <div id="dock">
+          <div class="dock-start">
+            <button class="fab fab-ext" id="new-btn" type="button" data-glass="tinted" aria-label="New variation"><span class="ms" aria-hidden="true">auto_awesome</span><span>New variation</span></button>
+          </div>
+          <div class="dock-mid">
+            <div class="tabs" id="designs" role="radiogroup" aria-label="Design" data-plate data-c="tabs">
+              <span class="lens" data-glass="lens"></span>
+              <button class="tab" type="button" role="radio" data-value="0" aria-checked="true"><span class="ms" aria-hidden="true">landscape</span>Landscapes</button>
+              <button class="tab" type="button" role="radio" data-value="1" aria-checked="false"><span class="ms" aria-hidden="true">waves</span>Ribbons</button>
+              <button class="tab" type="button" role="radio" data-value="2" aria-checked="false"><span class="ms" aria-hidden="true">category</span>Prints</button>
+            </div>
+            <div class="counter" id="zoom" data-c="counter" data-label="Zoom" data-min="50" data-max="400" data-step="25" data-value="100" data-unit="%" data-value-glass="clear"></div>
+            <button class="btn" id="save-btn" type="button" data-glass="clear" aria-label="Save to favorites"><span class="ms" aria-hidden="true">favorite</span><span>Save</span></button>
+          </div>
+          <div class="dock-end">
+            <div class="action-pill" id="export"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="playground" role="tabpanel" aria-label="Playground" data-clip hidden>
+        <div class="sheet" data-plate>
+          <header class="pg-head">
+            <div>
+              <h1 class="headline-l">Playground</h1>
+              <p class="body-l muted">All 22 interaction patterns, each over your wallpaper. Scroll the page and watch every lens bend what passes behind it.</p>
+            </div>
+            <div class="pg-tools">
+              <span class="badge status" aria-hidden="true"><span class="dot"></span></span>
+              <div class="group" id="tuning" role="radiogroup" aria-label="Motion" data-plate data-c="group">
+                <button class="seg" type="button" role="radio" data-value="fluid" aria-checked="true">Fluid</button>
+                <button class="seg" type="button" role="radio" data-value="calibrated" aria-checked="false">Calibrated</button>
+              </div>
+            </div>
+          </header>
+          <div class="pg-nav" data-clip>
+            <div class="tabs solid" id="families" role="tablist" aria-label="Pattern family" data-plate data-c="tabs">
+              <span class="lens" data-glass="lens"></span>
+              <button class="tab" type="button" role="tab" data-value="actions" aria-selected="true" aria-controls="family-actions">Actions and navigation</button>
+              <button class="tab" type="button" role="tab" data-value="inputs" aria-selected="false" aria-controls="family-inputs">Inputs and controls</button>
+              <button class="tab" type="button" role="tab" data-value="overlays" aria-selected="false" aria-controls="family-overlays">Overlays and transitions</button>
+            </div>
+          </div>
+          <div class="grid" id="family-actions" role="tabpanel" aria-label="Actions and navigation"></div>
+          <div class="grid" id="family-inputs" role="tabpanel" aria-label="Inputs and controls" hidden></div>
+          <div class="grid" id="family-overlays" role="tabpanel" aria-label="Overlays and transitions" hidden></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="layer" data-over>
+      <div id="scrim"></div>
+      <canvas id="over" aria-hidden="true"></canvas>
+      <div id="toasts" role="region" aria-label="Notifications"></div>
+    </div>
+
+    <div class="sr" id="live" aria-live="polite"></div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
