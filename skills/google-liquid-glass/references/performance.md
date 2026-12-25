@@ -12,7 +12,7 @@ The objectives are in section 4 of [SKILL.md](../SKILL.md). They are fixed. The 
 - **Glass work** means everything glass adds to a frame: capturing the backdrop, frosting it, drawing the lenses, and tracking where they are. The other half of the frame belongs to the product.
 - **Input is never blocked.** No single piece of work holds up input for longer than 50 ms. Split it, or move it off the path that handles input.
 - **A playing backdrop is not rest.** While a video or animation plays behind glass, redraw only the glass over it, and no more often than it changes. When it stops or is hidden, the glass rests too.
-- **Starting up.** Until the lenses are ready, show the solid tonal surface in the same shape and place, so nothing shifts when the glass arrives.
+- **Starting up.** Until the lenses are ready, show their solid forms in the same shape and place, so nothing shifts when the glass arrives.
 
 ## 2. What is not an optimization
 
@@ -32,7 +32,7 @@ Cost follows the area that glass covers and how often the backdrop is captured, 
 
 | Cost | How to keep it low |
 | :--- | :--- |
-| Capturing the backdrop | Capture once per frame for all the glass in a layer, not once per control: one capture for the glass on the page, and a second only while an overlay is open. Capture again only when the backdrop has changed; a lens moving over a still backdrop can reuse the last one. Where the platform can group glass surfaces so that they share a capture, use that. |
+| Capturing the backdrop | Capture once per frame for all the glass in a layer, not once per control: one capture normally serves all of it, and another is needed only while glass lies beneath other glass, as when an overlay is open or a card scrolls under a bar. Capture again only when the backdrop has changed; a lens moving over a still backdrop can reuse the last one. Where the platform can group glass surfaces so that they share a capture, use that. |
 | Frosting | Frosted detail is soft, so frost a half or quarter size copy of the backdrop. The heavier the frost, the smaller the copy can be. Prefer a method whose cost does not grow with the frost radius. |
 | Drawing the lens | Draw only the area of the lens and its shadow. Bending and color separation are needed only in the bevel, so let the flat center skip them. Beyond 2 physical pixels per unit, extra detail in the glass is hard to see, so stop there. Labels sit above the glass and stay at full resolution. |
 | Glass nobody sees | Skip lenses that are off screen, fully covered, or fully transparent. |
@@ -51,7 +51,7 @@ Work in this order, and stop as soon as the target is met.
 2. **Remove waste.** Repeated captures, redraws at rest, layout during motion, resources created every frame, glass that nobody sees.
 3. **Use less glass.** Turn secondary glass into tonal surfaces and make large glass surfaces smaller. Keep the hero lens. This is often the best fix, and it usually improves the design as well.
 4. **Lower quality where it cannot be seen.** A smaller frosted copy, fewer frost samples, a lower drawing density for heavily frosted surfaces. Compare before and after side by side. If you can see the difference, undo it.
-5. **Fall back on the devices that still cannot keep up.** Use the solid tonal surfaces from the [real glass guide](./real-glass.md), starting with the least important surfaces and ending with the hero lens. Decide from frame times measured on the device, not from its model name. Switch once, between interactions, so surfaces never flicker between the two. Disclose it.
+5. **Fall back on the devices that still cannot keep up.** Use the solid forms from the [design values](./design-values.md), starting with the least important surfaces and ending with the hero lens. Decide from frame times measured on the device, not from its model name. Switch once, between interactions, so surfaces never flicker between the two. Disclose it.
 
 If the primary target still misses after step 4, stop, show the user the numbers, and ask, as you would for a target that cannot bend live content at all.
 

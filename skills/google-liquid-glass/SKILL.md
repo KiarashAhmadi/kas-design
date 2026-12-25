@@ -61,16 +61,16 @@ Then find the rendering route. Real glass needs three things from the target: ac
 ## 3. Five design rules
 
 1. **Tonal hierarchy first, glass second.**
-   Build the structure from Material 3 tonal surfaces: the canvas, navigation, sidebars, inspectors, content sheets, tables, and forms. Reserve glass for interactive controls, floating navigation, the search pill, cards over rich media, and transient overlays such as menus, popovers, dialogs, and toasts. Never apply glass to structural panes, and never place glass inside glass. Glass should cover well under a third of any screen, with one focal point.
+   Build the structure from Material 3 tonal surfaces: the canvas, navigation, sidebars, inspectors, content sheets, tables, and forms. Reserve glass for interactive controls, floating navigation, the search pill, cards over rich media, and transient overlays such as menus, popovers, dialogs, and toasts. Never apply glass to structural panes, and never place glass inside glass: overlays may float above glass, but a control inside a glass surface is solid. Glass should cover well under a third of any screen, with one focal point.
 
 2. **Real optical glass, with honest fallbacks.**
    The live backdrop bends at the curved rim. The center stays flat and calm so labels remain sharp. Color separation is subtle and confined to the rim. Highlights respond to interaction, and the rim picks up nearby color. Text over glass keeps at least 4.5:1 contrast against what is actually behind it, in light and dark. Where a person asks for reduced transparency, or a device cannot bend live content, use solid tonal surfaces and say so. A fallback is never described as glass.
 
 3. **Google typography and icon discipline.**
-   Google Sans Flex for interface text, a monospaced companion with tabular numerals for anything that counts or measures, and Material Symbols Rounded for icons, outlined at rest and filled when selected. Medium weight for buttons, tabs, and labels rather than heavy weight everywhere. Sentence case on every button, heading, and dialog.
+   Google Sans Flex for interface text, a monospaced companion with tabular numerals for anything that counts or measures, and Material Symbols Rounded for icons, outlined at rest and filled when selected. Medium weight for buttons, tabs, and labels rather than heavy weight everywhere. Sentence case on every button, heading, and dialog. A product that already has its own typeface or icon set keeps it, with these weights and habits.
 
 4. **Fluid physics by default.**
-   Motion comes from damped springs, not fixed curves. Geometry (position, size, shape) may overshoot and settle; color, opacity, and elevation never overshoot. Controls swell under the pointer, lean toward it, compress when pressed, and morph from pill toward squircle. Coupled controls placed closer than 6 units melt into one liquid shape; independent controls stay at least 8 units apart so they never fuse by accident. Use the calmer tuning for dense productivity tools. When motion settles, all glass-related animation and rendering work stops. Where a person asks for reduced motion, state changes are immediate and stable.
+   Motion comes from damped springs, not fixed curves. Geometry (position, size, shape) may overshoot and settle; color, opacity, and elevation never overshoot. Glass controls swell under the pointer, lean toward it, compress when pressed, and morph from pill toward squircle. Coupled glass controls placed closer than 6 units melt into one liquid shape; independent controls stay at least 8 units apart so they never fuse by accident. Use the calmer tuning for dense productivity tools. When motion settles, all glass-related animation and rendering work stops. Where a person asks for reduced motion, movement gives way to an immediate, stable change or a brief fade.
 
 5. **Unified states, shared accessibility, and Material dialog ergonomics.**
    Every interactive element shows hover, focus, pressed, and dragged states with the same state layer opacities and a visible focus ring. Every pattern is fully operable by keyboard or the platform's equivalent, exposes its name, role, and state to assistive technology, and offers a non-gesture way to complete any gesture. In dialogs, actions align to the trailing edge with the dismissal before an explicit verb, such as Cancel then Delete draft. Never a centered Yes and No.
@@ -103,34 +103,34 @@ Each need has one pattern. Use the ones the product's tasks call for; a product 
 
 | # | Verb | The person needs to | Pattern | Material |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | **Press** | Take a single action or follow a link | Button, in five emphasis levels plus destructive | Clear or tinted glass, or tonal |
+| 1 | **Press** | Take a single action or follow a link | Button, in five emphasis levels, plus tinted glass and destructive forms | Clear or tinted glass, or tonal |
 | 2 | **Create** | Start the screen's primary new thing | Floating action button, compact or extended | Tinted glass |
 | 3 | **Commit** | Run the one important asynchronous action | Action pill with a merging droplet, one per screen | Tinted glass, liquid merge |
 | 4 | **Share** | Choose among 2 to 5 closely related actions | Connected button group | Coupled glass or tonal track |
-| 5 | **Travel** | Switch between 2 to 5 views in place | Tabs with a travelling lens | Tonal track, clear lens |
+| 5 | **Travel** | Switch between 2 to 5 views in place | Tabs with a travelling lens | Tonal track, travelling lens |
 | 6 | **Tag** | Read a status, or toggle a filter | Badge and filter chip | Tonal, or clear glass chip |
 | 7 | **Confirm** | Approve something that cannot be undone | Slide to confirm | Tonal track, lens thumb |
-| 8 | **Hold** | Read grouped content | Glass card over media, tonal card for data | Frosted card glass, or tonal |
+| 8 | **Hold** | Read grouped content | Glass card over media, tonal card for data | Card glass, or tonal |
 | 9 | **Flip** | Turn a setting on or off immediately | Switch | Tonal track, lens knob |
 | 10 | **Tick** | Select several options, including a mixed state | Checkbox | Tonal, refractive press bloom |
 | 11 | **Slide** | Adjust a continuous value or a stepped count | Slider and counter | Tonal track, lens thumb; coupled glass stepper |
-| 12 | **Type** | Enter a line of text | Text field | Tonal well, budding clear droplet |
-| 13 | **Search** | Find anything from one place | Search pill with scope droplets and results | Frosted pill glass, liquid droplets |
-| 14 | **Roll** | Pick a date, time, or option by momentum | Reel picker | Tonal drum, clear lens bar |
-| 15 | **Choose** | Pick one option from five or more | Select with a liquid neck | Overlay glass, liquid neck |
+| 12 | **Type** | Enter a line of text | Text field | Tonal well, budding droplet |
+| 13 | **Search** | Find anything from one place | Search pill with scope droplets and results | Bar glass, liquid droplets |
+| 14 | **Roll** | Pick a date, time, or option by momentum | Reel picker | Tonal drum, lens bar |
+| 15 | **Choose** | Pick one option from six or more | Select with a liquid neck | Overlay glass, liquid neck |
 | 16 | **Command** | Run a command from a list or context menu | Menu, with submenus | Overlay glass |
 | 17 | **Unfold** | Reach richer controls without leaving the page | Popover | Overlay glass |
 | 18 | **Rise** | Make a focused decision | Dialog with scrim | Overlay glass |
-| 19 | **Expand** | Reveal detail progressively | Accordion whose open tile parts from its neighbors | Tonal, parting into frosted glass |
-| 20 | **Arrive** | Learn that something happened, and undo it | Toast stack | Inverse or frosted glass |
-| 21 | **Browse** | Move through a set of cards | Carousel with spring snapping | Tonal or media slides, clear glass controls |
+| 19 | **Expand** | Reveal detail progressively | Accordion whose open tile parts from its neighbors | Tonal, parting into card glass over rich media |
+| 20 | **Arrive** | Learn that something happened, and undo it | Toast stack | Inverse surface, or overlay glass |
+| 21 | **Browse** | Move through a set of cards | Carousel with spring snapping | Tonal or media slides, clear glass controls over media |
 | 22 | **Sweep** | Feel a change of place or theme | Four-color page sweep | Translucent four-color veil |
 
 ---
 
 ## 6. Finish line
 
-Do not report the work as done until you have designed and run your own tests against the running product and looked at the result yourself. [references/evidence.md](./references/evidence.md) lists what the evidence must cover: live refraction, motion and settling, performance, visual fidelity, and accessibility. A build that compiles, or a test suite that passes without looking at glass, is not evidence of glass.
+Do not report the work as done until you have designed and run your own tests against the running product and looked at the result yourself. [references/evidence.md](./references/evidence.md) lists what the evidence must cover: live refraction, motion and settling, performance, visual fidelity, and accessibility. A build that compiles, or a test suite that passes without looking at glass, is not evidence of glass. If your environment cannot run or show the product, hand it over as built but unverified, never as done.
 
 Then tell the user:
 

@@ -26,7 +26,7 @@ Show that motion is spring-driven, responds to input, and stops.
 - Hover, press, drag, and release produce visible swell, compression, and return, with overshoot on geometry and none on color or opacity.
 - Signature motions that the product uses, such as a travelling lens or a merging droplet, complete and settle.
 - After the last interaction, rendering and animation work fall to nothing within about a second, and stay there.
-- With reduced motion requested, state changes are immediate.
+- With reduced motion requested, state changes are immediate or a brief fade, and nothing travels or bounces.
 
 Examples: sampled positions or sizes over time that overshoot and converge; a count of frames or draws produced while idle; a comparison of the same interaction with and without the reduced motion preference.
 
@@ -46,7 +46,7 @@ Examples: frame times recorded over ten seconds of dragging, with the share that
 
 Show that the product matches the design values and composition rules across the layouts and themes it supports.
 
-- Colors, type, shapes, row heights, and gaps match the reference values, in light and dark.
+- Colors, type, shapes, row heights, and gaps match the reference values, or those derived from the project's own brand, in light and dark.
 - Structure is tonal, glass is limited to the roles listed in the composition guide, and no glass sits inside glass.
 - Small and large layouts both look designed rather than squeezed or stretched.
 
@@ -60,7 +60,7 @@ Show that everyone can use it.
 - Every interaction can be completed with a keyboard or the platform's equivalent, with a visible focus indicator and a sensible order.
 - Names, roles, and states are exposed to assistive technology, and changes are announced.
 - Every gesture has a non-gesture alternative.
-- Reduced transparency produces solid tonal surfaces.
+- Reduced transparency produces the solid form of every glass surface, with selected and primary controls still easy to tell apart.
 
 Examples: contrast computed from captured pixels rather than from nominal colors; a keyboard-only pass through each flow; an inspection of the accessibility tree; captures with each system preference enabled.
 
