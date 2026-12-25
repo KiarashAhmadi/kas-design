@@ -30,6 +30,18 @@ Show that motion is spring-driven, responds to input, and stops.
 
 Examples: sampled positions or sizes over time that overshoot and converge; a count of frames or draws produced while idle; a comparison of the same interaction with and without the reduced motion preference.
 
+### Performance
+
+Show that the glass keeps up, against each objective in section 4 of [SKILL.md](../SKILL.md).
+
+- In the product's heaviest moments, frames arrive on time and glass leaves at least half of each frame free.
+- Input gets a prompt visible response, and a dragged lens stays with the pointer or finger.
+- The first useful content does not wait for glass.
+- Repeated use does not grow memory or slow the frame rate.
+- The build that was timed is the same build that passed the refraction check, so speed was not bought with a blur or a stale backdrop.
+
+Examples: frame times recorded over ten seconds of dragging, with the share that were late and the longest gap; the same interaction with glass replaced by solid surfaces; memory before and after opening an overlay fifty times. The [performance guide](./performance.md) covers how to measure, and what to report when real hardware is not available.
+
 ### Visual fidelity
 
 Show that the product matches the design values and composition rules across the layouts and themes it supports.
@@ -63,6 +75,7 @@ Wherever a fallback is in use, show which surfaces use it and on which targets, 
 - Nominal contrast computed from token values while the real backdrop is a photograph.
 - A statement that a platform material is glass, without the moving-backdrop check.
 - Results from a target other than the one the product ships on.
+- An average frame rate with no record of late frames, or timings taken from a development build or a software renderer.
 
 ## 3. Whether to keep the tests
 
@@ -75,6 +88,7 @@ Measurements cannot judge taste. Before finishing, look at the running product, 
 - Can I see lines or shapes bend at the edge of the main glass element?
 - Is there one clear focal point, or is everything competing?
 - Is every label instantly readable, in light and in dark?
+- Does everything stay smooth when I drag, scroll, and open things quickly?
 - Do spacing, row heights, and corner shapes look deliberate?
 - Does the backdrop belong to this product, or could it be any template?
 - Does the smallest layout look designed rather than squeezed?

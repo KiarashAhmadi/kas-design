@@ -6,14 +6,16 @@
 
 - **The implementation is yours.** Use the project's stack. Nothing here is installed, copied, or imported.
 - **The glass is real.** A lens bends the actual content behind it, live. Blur and tint alone do not qualify.
+- **The glass keeps up.** At least 60 frames per second while anything moves, no work at rest, and content that never waits for glass. Slow glass is a defect, and a blur is not the fix.
 - **The proof is yours.** Design and run your own tests against the running product, and report what you observed. No test suite is provided.
 - **Tonal first, glass second.** No glass on structural panes, and no glass inside glass.
 - **Fallbacks are honest.** Where glass is unavailable or unwanted, use solid tonal surfaces and say so. Never call a fallback glass.
 
 ## Documentation
 
-- [Skill](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/SKILL.md): order of work, stack choice, five design rules, the 22 patterns, and the finish line
+- [Skill](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/SKILL.md): order of work, stack choice, five design rules, performance objectives, the 22 patterns, and the finish line
 - [Real glass](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/real-glass.md): what qualifies, what does not, backdrops, and fallbacks
+- [Performance](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/performance.md): where the time goes, what to do when a target is missed, and how to measure
 - [Composition](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/composition.md): where glass belongs, the adaptive shell, layering, and spacing
 - [Design values](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/design-values.md): color, dynamic color, type, shape, glass materials, elevation, and spring values
 - [Interaction patterns](https://github.com/KiarashAhmadi/kas-design/blob/main/skills/google-liquid-glass/references/interaction-patterns.md): appearance, behavior, and accessibility for each of the 22 patterns

@@ -112,6 +112,7 @@ Clear glass needs visual energy behind it so that refraction, dispersion, and ri
 **Avoid.**
 
 - Wrapping whole sidebars, canvases, or tables in glass, or nesting a glass card in a glass card.
+- Glass on every row of a long list, or on anything repeated many times down a scrolling page. Use tonal items there.
 - Clear glass over a plain white or flat tonal sheet, where there is nothing to bend.
 - Unrelated buttons close enough to melt together.
 - Mixed control heights on one row.

@@ -41,8 +41,9 @@ The agent chooses the stack that suits your project, writes its own implementati
 
 | File | What it covers |
 | --- | --- |
-| [SKILL.md](skills/google-liquid-glass/SKILL.md) | The order of work, the five design rules, the 22 patterns, and the finish line |
+| [SKILL.md](skills/google-liquid-glass/SKILL.md) | The order of work, the five design rules, the performance objectives, the 22 patterns, and the finish line |
 | [real-glass.md](skills/google-liquid-glass/references/real-glass.md) | What qualifies as glass, what does not, backdrops, and honest fallbacks |
+| [performance.md](skills/google-liquid-glass/references/performance.md) | Where the time goes, what to do when a target is missed, and how to measure |
 | [composition.md](skills/google-liquid-glass/references/composition.md) | Where glass belongs, the adaptive shell, layering, and spacing |
 | [design-values.md](skills/google-liquid-glass/references/design-values.md) | Color, type, shape, materials, elevation, and spring values |
 | [interaction-patterns.md](skills/google-liquid-glass/references/interaction-patterns.md) | Each pattern's appearance, behavior, and accessibility |

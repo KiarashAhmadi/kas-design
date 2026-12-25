@@ -17,11 +17,12 @@ Real optical glass and fluid spring motion with Google's Material 3 Expressive i
 
 This skill is a design specification. It contains no code, no components, no engine, and no tests, and it has no preferred platform, language, framework, or graphics technique. It describes what the result must look like, how it must behave, and what you must be able to show before you call it finished. How you get there is your engineering decision.
 
-Three commitments hold everything else together:
+Four commitments hold everything else together:
 
 1. **The implementation is yours.** Use the project's stack and conventions. Write the rendering, motion, and interaction code yourself, or use what the platform or the project already provides. Nothing here needs to be installed, copied, or imported.
 2. **The glass is real.** A lens bends the actual content behind it, live. A blur that resembles glass is not a faster way to the same result; it is a different result, and it does not meet this skill.
-3. **The proof is yours.** You design the tests for the product you built, run them, and report what you observed. This skill sets the outcomes and leaves the method to you.
+3. **The glass keeps up.** It meets the performance objectives in section 4 on the devices the product ships to. Slow glass is a defect, and fake glass is not the fix.
+4. **The proof is yours.** You design the tests for the product you built, run them, and report what you observed. This skill sets the outcomes and leaves the method to you.
 
 All sizes in this skill are logical units: CSS pixels on the web, density-independent pixels on Android, points on Apple platforms, and the equivalent elsewhere.
 
@@ -29,12 +30,12 @@ All sizes in this skill are logical units: CSS pixels on the web, density-indepe
 
 ## 1. Work in this order
 
-1. **Read [references/real-glass.md](./references/real-glass.md).** It defines what qualifies as glass and what does not.
+1. **Read [references/real-glass.md](./references/real-glass.md) and [references/performance.md](./references/performance.md).** The first defines what qualifies as glass and what does not. The second explains how to keep it fast.
 2. **Choose the stack** (section 2).
-3. **Prove the lens before designing screens.** On the primary target, get one clear lens working over a detailed backdrop that moves, and compare it with the bar. This is the cheapest moment to learn that a rendering route cannot bend live content. If no route on the primary target can, stop and ask the user before changing scope.
+3. **Prove the lens before designing screens.** On the primary target, get one clear lens working over a detailed backdrop that moves, and compare it with the bar. If you are running on real graphics hardware, time it as well: a single lens that already fills the glass share of the frame leaves no room for a screen of them. This is the cheapest moment to learn that a rendering route cannot bend live content, or cannot do it fast enough. If no route on the primary target can do both, stop and ask the user before changing scope.
 4. **Compose the screens** with [references/composition.md](./references/composition.md).
 5. **Apply the look** with [references/design-values.md](./references/design-values.md).
-6. **Build the interactions** the product needs from [references/interaction-patterns.md](./references/interaction-patterns.md).
+6. **Build the interactions** the product needs from [references/interaction-patterns.md](./references/interaction-patterns.md). Recheck the frame time as you add glass, while the cause of a slowdown is still obvious.
 7. **Verify with tests you design,** following [references/evidence.md](./references/evidence.md), and report the evidence.
 
 ---
@@ -53,7 +54,7 @@ All sizes in this skill are logical units: CSS pixels on the web, density-indepe
 
 State the choice and the reason in one or two sentences. Habit, and the order in which platforms happen to be mentioned in these documents, are not reasons.
 
-Then find the rendering route. Real glass needs three things from the target: access to the pixels behind a surface as they are right now, a way to displace them per pixel along a curved edge, and a way to redraw when either the lens or the backdrop changes. Platforms offer this in different forms, such as programmable shaders, layer or backdrop effects that accept a displacement, or a native material that already refracts. Any of them is acceptable if the result meets the bar, and none is acceptable merely because it is called glass.
+Then find the rendering route. Real glass needs three things from the target: access to the pixels behind a surface as they are right now, a way to displace them per pixel along a curved edge, and a way to redraw when either the lens or the backdrop changes. Platforms offer this in different forms, such as programmable shaders, layer or backdrop effects that accept a displacement, or a native material that already refracts. Any of them is acceptable if the result meets the bar, and none is acceptable merely because it is called glass. Between routes that meet the bar, prefer the one that leaves the most room in the frame.
 
 ---
 
@@ -76,7 +77,27 @@ Then find the rendering route. Real glass needs three things from the target: ac
 
 ---
 
-## 4. The 22 interaction patterns
+## 4. Performance objectives
+
+These are requirements, as firm as the design rules. They apply on the slowest device the product promises to support.
+
+| Objective | Target |
+| :--- | :--- |
+| **Smooth** | At least 60 frames per second whenever anything moves, aiming for the display's full rate where it is higher. At least 99 percent of frames on time, and no gap over 50 ms. |
+| **Room to spare** | Glass takes no more than half of each frame: about 8 ms at 60 frames per second, 4 ms at 120. |
+| **Responsive** | A visible response to every press, key, or drag within 100 ms. A dragged lens is never more than two frames behind the finger or pointer. |
+| **At rest** | No frames within a second of the last change, and none while the product is hidden. |
+| **Quick to start** | Useful content within 2.5 seconds on a typical device and connection, never held up by glass. Live lenses within half a second after that, with no shift in layout. |
+| **Steady** | Memory returns to about where it began after repeated use, and the frame rate does not decline. |
+| **Scalable** | Frame time follows the glass on screen, not the length of the page or list. |
+
+When a target is missed, find the cost and remove waste, then use less glass, then lower quality where nobody can see it, and only then fall back to solid tonal surfaces on the devices that need it. Never trade refraction for a blur, and never let the image in a lens lag behind the content.
+
+[references/performance.md](./references/performance.md) explains where the time goes, how to recover it, and how to measure, including what to report when you cannot run on real hardware.
+
+---
+
+## 5. The 22 interaction patterns
 
 Each need has one pattern. Use the ones the product's tasks call for; a product is not a gallery. Appearance, states, motion, and accessibility for each are in [references/interaction-patterns.md](./references/interaction-patterns.md).
 
@@ -107,22 +128,24 @@ Each need has one pattern. Use the ones the product's tasks call for; a product 
 
 ---
 
-## 5. Finish line
+## 6. Finish line
 
-Do not report the work as done until you have designed and run your own tests against the running product and looked at the result yourself. [references/evidence.md](./references/evidence.md) lists what the evidence must cover: live refraction, motion and settling, visual fidelity, and accessibility. A build that compiles, or a test suite that passes without looking at glass, is not evidence of glass.
+Do not report the work as done until you have designed and run your own tests against the running product and looked at the result yourself. [references/evidence.md](./references/evidence.md) lists what the evidence must cover: live refraction, motion and settling, performance, visual fidelity, and accessibility. A build that compiles, or a test suite that passes without looking at glass, is not evidence of glass.
 
 Then tell the user:
 
 - which stack you chose and why, and which rendering route produces the glass;
 - what you tested, how, and what you observed for each area;
+- how it performed against each objective in section 4, on which device and build, and which objectives were missed or could not be measured;
 - where a fallback is in use and what it looks like;
 - anything you could not verify, named plainly.
 
 ---
 
-## 6. Reference map
+## 7. Reference map
 
 - [references/real-glass.md](./references/real-glass.md): what qualifies as glass, what does not, backdrops, and fallbacks
+- [references/performance.md](./references/performance.md): where the time goes, what to do when a target is missed, and how to measure
 - [references/composition.md](./references/composition.md): where glass belongs, the adaptive shell, layering, and spacing
 - [references/design-values.md](./references/design-values.md): color, type, shape, materials, elevation, and spring values
 - [references/interaction-patterns.md](./references/interaction-patterns.md): the 22 patterns in detail

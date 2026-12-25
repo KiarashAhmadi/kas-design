@@ -72,7 +72,7 @@ If the backdrop comes from somewhere the renderer is not permitted to read, such
 
 - **One hero moment per screen.** Decide which control or card the eye should land on, and give it the best backdrop.
 - **At least one signature motion per product,** chosen because a task needs it: a travelling lens to switch views, a merging droplet for an asynchronous commit, a liquid neck for a choice, a coupled stepper or lens thumb for a quantity.
-- **Restraint everywhere else.** Glass covers well under a third of the screen.
+- **Restraint everywhere else.** Glass covers well under a third of the screen. The area it covers is also the main driver of its cost.
 - **Entrances belong to the glass element itself.** Animating a container around glass often cuts the lens off from its backdrop for the duration, and sometimes afterward.
 
 ## 7. Fallbacks and honesty
@@ -82,6 +82,7 @@ Some situations call for something other than glass. Handle them deliberately an
 - **Reduced transparency.** When a person has asked the system for less transparency, replace every glass surface with a solid tonal surface: the high surface container color with a thin outline in the outline variant color. Keep shape, spacing, and behavior.
 - **Reduced motion.** When a person has asked for less motion, state changes take effect immediately. No swell, lean, wobble, shake, or sweep. Position changes may use a short, non-bouncing fade or none at all.
 - **A device that cannot bend live content.** Provide the same solid tonal fallback so the product remains usable, and disclose the limitation in your report. Do not substitute a blur and call it glass.
-- **No primary target can do it.** Stop and ask the user. The options are theirs: change the target, change the rendering route, or accept a tonal product that is not Google Liquid Glass. Do not decide this silently, and do not claim success.
+- **A device that bends live content too slowly.** Work through the order in the [performance guide](./performance.md) first. If the device still cannot keep up, give it the same solid tonal fallback and disclose it. Slowness is never a reason to substitute a blur.
+- **No primary target can do it, or do it fast enough.** Stop and ask the user. The options are theirs: change the target, change the rendering route, or accept a tonal product that is not Google Liquid Glass. Do not decide this silently, and do not claim success.
 
 A fallback is a correct, accessible product. It is not real glass, and reports must not describe it as such.
