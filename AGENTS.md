@@ -12,8 +12,11 @@ The skill loads automatically here through `.agents/skills.json`. In this reposi
 | `demo/` | One browser implementation of the specification, and the only code in the repository. |
 | `llms.txt` | A summary of the skill for agents that find the repository on the web. |
 | `README.md` | The introduction for people. |
+| `decisions.md` | Why things are this way, and what was rejected. |
 
 **The specification leads and the demo follows.** Where they disagree, the demo is wrong, unless the user decides to change the specification. Change the specification first, then the demo.
+
+**Read [decisions.md](decisions.md) before changing direction,** such as adding code to the skill, relaxing what counts as glass, or restructuring the demo. Add an entry when you make a choice that someone might reasonably undo later.
 
 ## Rules for the skill
 
