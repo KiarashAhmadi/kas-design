@@ -74,9 +74,10 @@ export class Spring {
     this.precision = precision;
   }
 
+  // With reduced motion requested, geometry jumps to its target. Color and opacity may still fade.
   set(target, immediate = false) {
     this.target = target;
-    if (immediate || reduceMotion.matches) {
+    if (immediate || (reduceMotion.matches && this.kind.startsWith('spatial'))) {
       this.value = target;
       this.velocity = 0;
       active.delete(this);

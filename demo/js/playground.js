@@ -1,9 +1,9 @@
 // The playground: one card per interaction pattern, each on a stage that looks through to the
 // wallpaper so the glass has something real to bend.
 
-const FAMILIES = { actions: 'Actions and navigation', inputs: 'Inputs and controls', overlays: 'Overlays and transitions' };
+const FAMILIES = ['actions', 'inputs', 'overlays'];
 
-export function buildPlayground({ glass, ui, toggleTheme, families }) {
+export function buildPlayground({ glass, ui, toggleTheme, openStudio, families }) {
   const { h, icon } = ui;
   const cards = [];
   const say = (title, desc) => ui.toast({ title, desc });
@@ -36,7 +36,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     // ── Actions and navigation ──────────────────────────────────────────────────────────────────
     {
       family: 'actions', verb: 'Press', name: 'Button',
-      note: 'Hover, then press. The glass swells, leans toward the pointer, and squashes from pill to squircle.',
+      note: 'Hover, then press. Glass swells, leans toward the pointer, and squashes from pill to squircle. Every button answers with a ripple.',
       build: () => [
         stage(
           h('button', { class: 'btn', type: 'button', 'data-glass': 'tinted', onclick: () => say('Published') }, icon('publish'), 'Publish'),
@@ -53,7 +53,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'actions', verb: 'Create', name: 'Floating action button',
-      note: 'Tinted glass reads over any backdrop. Press it and the corners round further.',
+      note: 'Tinted glass reads over any backdrop. Press either form: the compact one softens, the extended one tightens.',
       build: () => [
         stage(
           h('button', { class: 'fab', type: 'button', 'data-glass': 'tinted', 'aria-label': 'New wallpaper', onclick: () => say('New wallpaper started') }, icon('add')),
@@ -63,14 +63,19 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'actions', verb: 'Commit', name: 'Action pill',
-      note: 'A droplet buds from the pill while it works, joined by a liquid neck, then merges back.',
+      note: 'A droplet buds from the pill while it works, joined by a liquid neck, then merges back. A failure waits for you to retry.',
       build() {
         let fail = false;
         const pill = h('div', { class: 'action-pill' });
         ui.ActionPill(pill, {
-          labels: { idle: 'Publish', working: 'Publishing…', success: 'Published', error: 'Try again' },
+          labels: { idle: 'Publish', working: 'Publishing…', success: 'Published', error: 'Try again', failed: 'Publishing failed.' },
           icons: { idle: 'rocket_launch', working: 'rocket', success: 'check', error: 'error' },
-          run: () => new Promise((resolve, reject) => setTimeout(fail ? reject : resolve, 1500)),
+          run: () => new Promise((resolve, reject) => {
+            const end = fail ? reject : resolve;
+            // Only the next run fails, so the retry it offers can succeed.
+            if (fail) chip.click();
+            setTimeout(end, 1500);
+          }),
         });
         const chip = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-c': 'chip' }, 'Fail the next run');
         chip.addEventListener('change', (e) => (fail = e.detail.pressed));
@@ -97,7 +102,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'actions', verb: 'Travel', name: 'Tabs with a travelling lens',
-      note: 'The lens glides to the new tab, stretching with its speed and settling with a slight overshoot.',
+      note: 'The lens glides to the new tab, stretching with its speed, and bends the labels it passes on the way.',
       build() {
         const panel = h('p', { class: 'stage-hint body-s', 'data-glass': 'clear', style: 'width:auto;padding:6px 14px;border-radius:999px', role: 'status' });
         const copy = { day: 'Today: 3 wallpapers saved', week: 'This week: 14 wallpapers saved', month: 'This month: 52 wallpapers saved' };
@@ -112,7 +117,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'actions', verb: 'Tag', name: 'Badge and filter chip',
-      note: 'Status badges are tonal. Filter chips over media are clear glass that takes a tint when on.',
+      note: 'Status badges are tonal. Filter chips over media are clear glass that takes a tint and a check when on.',
       build: () => [
         stage(
           ['Nature', 'Abstract', 'Minimal'].map((name, i) => {
@@ -131,7 +136,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'actions', verb: 'Confirm', name: 'Slide to confirm',
-      note: 'Drag the lens to the end. Let go early and it springs back. Enter also confirms.',
+      note: 'Drag the lens to the end and watch it bend the words. Let go early and it springs back. Enter also confirms.',
       build() {
         const slide = h('div', { class: 'slide', 'data-label': 'Slide to publish', 'data-done': 'Published' });
         ui.SlideConfirm(slide, { onConfirm: () => say('Wallpaper published') });
@@ -140,13 +145,13 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'actions', verb: 'Hold', name: 'Glass card and tonal card',
-      note: 'Glass cards float over media only, with tonal controls inside. Data lives on tonal cards.',
+      note: 'Glass cards float over media only, with solid controls inside. Data lives on tonal cards.',
       build: () => [
         stage(
           h('article', { class: 'gcard', 'data-glass': 'card' },
             h('div', {}, h('p', { class: 'label-m', text: 'Now showing' }), h('h4', { class: 'title-m', style: 'margin:0', text: 'Your wallpaper' })),
             h('p', { class: 'body-m', text: 'Move the pointer across this card and its upper rim follows the light.' }),
-            h('div', {}, h('button', { class: 'btn btn-sm btn-tonal', type: 'button', text: 'Open in studio', onclick: () => document.querySelector('#nav [data-value=studio]').click() })),
+            h('div', {}, h('button', { class: 'btn btn-sm btn-tonal', type: 'button', text: 'Open in studio', onclick: openStudio })),
           ),
         ),
         h('section', { class: 'tcard', 'data-plate': true }, h('h4', { class: 'title-s', style: 'margin:0', text: 'Exports this week' }), h('p', { class: 'mono muted', text: '14 files · 212 MB' })),
@@ -156,7 +161,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     // ── Inputs and controls ─────────────────────────────────────────────────────────────────────
     {
       family: 'inputs', verb: 'Flip', name: 'Switch',
-      note: 'The lens knob stretches as it travels and bends the edge of its track.',
+      note: 'Tap it or drag it. The lens knob stretches as it travels and bends the edge of its track.',
       build: () => [column(h('div', { class: 'stage-row', 'data-plate': true }, toggle('Paper grain', true), toggle('Soft shadows', false)))],
     },
     {
@@ -185,7 +190,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'inputs', verb: 'Slide', name: 'Slider and counter',
-      note: 'The thumb is a lens over its track. The stepper is two lenses close enough to melt together.',
+      note: 'The thumb is a lens that leans with your drag. The stepper is two lenses close enough to melt together.',
       build: () => [
         column(
           h('div', { class: 'stage-row', 'data-plate': true, style: 'padding:14px 16px 10px' }, h('div', { class: 'slider', 'data-c': 'slider', 'data-label': 'Blur', 'data-min': '0', 'data-max': '100', 'data-value': '40', 'data-unit': '%' })),
@@ -195,7 +200,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'inputs', verb: 'Type', name: 'Text field',
-      note: 'Type something and a clear droplet buds to erase it. Save an empty name to see the error.',
+      note: 'Type something and a droplet buds to erase it. Save an empty name to see the error.',
       build() {
         const el = h('div', { class: 'field', 'data-label': 'Wallpaper name', 'data-helper': 'Shown in your favorites', 'data-max': '24' });
         const field = ui.Field(el);
@@ -227,7 +232,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'inputs', verb: 'Roll', name: 'Reel picker',
-      note: 'Flick a column. It snaps to a row under the lens bar, and the days follow the month.',
+      note: 'Flick a column. Values bend as they roll under the lens bar, and the one that lands there reads crisp above it.',
       tall: true,
       build() {
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -324,7 +329,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'overlays', verb: 'Expand', name: 'Accordion',
-      note: 'The open tile parts from its neighbors and clears from tonal into frosted glass.',
+      note: 'The open tile parts from its neighbors and clears from tonal into card glass.',
       tall: true,
       build() {
         const faq = [
@@ -380,7 +385,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
     },
     {
       family: 'overlays', verb: 'Sweep', name: 'Page sweep',
-      note: 'A four-color veil of liquid glass crosses the view, and the theme changes while it is covered.',
+      note: 'A four-color veil of liquid glass crosses the view, and the theme changes beneath it.',
       build: () => [stage(h('button', { class: 'btn', type: 'button', 'data-glass': 'tinted', onclick: toggleTheme }, icon('contrast'), 'Switch theme with a sweep'))],
     },
   ];
@@ -398,7 +403,7 @@ export function buildPlayground({ glass, ui, toggleTheme, families }) {
   ui.mount(document.getElementById('playground'));
 
   function showFamily(name) {
-    for (const key of Object.keys(FAMILIES)) document.getElementById(`family-${key}`).hidden = key !== name;
+    for (const key of FAMILIES) document.getElementById(`family-${key}`).hidden = key !== name;
     glass?.wake(100);
   }
   function reveal(card) {

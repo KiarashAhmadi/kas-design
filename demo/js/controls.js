@@ -54,6 +54,8 @@ function roving(items, e, { vertical = false, wrap = true } = {}) {
 
 // ── Tactile response for glass controls: swell, lean, press, corner morph, ripple ───────────────
 
+const leaning = new Map();
+
 export function tactile(el) {
   if (el._tactile) return el;
   el._tactile = true;
@@ -65,6 +67,7 @@ export function tactile(el) {
   const ty = new Spring(0, 'spatial', apply, 0.02);
   const sx = new Spring(1, 'spatialFast', apply, 0.0004);
   const sy = new Spring(1, 'spatialFast', apply, 0.0004);
+  leaning.set(el, ty);
   let r0 = 0;
   let r1 = 0;
   const morph = new Spring(0, 'spatialFast', (v) => {
@@ -88,7 +91,8 @@ export function tactile(el) {
   const press = () => {
     if (!el.style.borderRadius) {
       r0 = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, el.offsetHeight / 2);
-      r1 = r0 > 16 ? 12 : r0 === 16 ? 20 : r0;
+      // A pill tightens to 12. A floating action button meets 20 from either of its forms.
+      r1 = el.classList.contains('fab') ? 20 : r0 > 12 ? 12 : r0;
     }
     down = true;
     settle();
@@ -134,6 +138,23 @@ export function tactile(el) {
   return el;
 }
 
+// Every other control answers a press with a light wave of its own, from the point of contact.
+const TONAL = '.btn, .chip, .seg, .tab, .select-trigger, .menu-item, .acc-head, .nav-item';
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest?.(TONAL);
+  if (!el || e.button || el.disabled || el.hasAttribute('data-glass')) return;
+  const r = el.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+  const size = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+  const wave = h('span', { style: `left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px` });
+  const box = h('span', { class: 'ripple', 'aria-hidden': 'true' }, wave);
+  el.append(box);
+  const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-effects-slow') || 'ease-out';
+  const from = reduceMotion.matches ? 1 : 0.2;
+  wave.animate([{ scale: from, opacity: 0.16 }, { scale: 1, opacity: 0 }], { duration: 620, easing: ease }).onfinish = () => box.remove();
+}, { passive: true });
+
 // ── 5. Travel: tabs with a travelling lens ──────────────────────────────────────────────────────
 
 export function Tabs(el) {
@@ -141,6 +162,12 @@ export function Tabs(el) {
   const attr = radio ? 'aria-checked' : 'aria-selected';
   const tabs = [...el.querySelectorAll(radio ? '[role=radio]' : '[role=tab]')];
   const lens = el.querySelector('.lens');
+  // Labels sit above the glass, but the ones the lens passes on its way belong to its backdrop.
+  el.setAttribute('data-track', '');
+  for (const t of tabs) t.replaceChildren(h('span', { class: 'tab-label' }, ...t.childNodes));
+  const mark = () => {
+    for (const t of tabs) t.firstElementChild.toggleAttribute('data-ink', t.getAttribute(attr) !== 'true');
+  };
   const place = () => {
     const k = 1 + getTuning().stretch * Math.min(Math.abs(x.velocity) / 400, 6);
     const w = Math.max(0, width.value) * k;
@@ -160,6 +187,7 @@ export function Tabs(el) {
       t.setAttribute(attr, String(t === tab));
       t.tabIndex = t === tab ? 0 : -1;
     }
+    mark();
     measure(false);
     if (focus) tab.focus();
     if (!silent) emit(el, 'change', { value: tab.dataset.value });
@@ -176,6 +204,7 @@ export function Tabs(el) {
     select(tabs[(n + tabs.length) % tabs.length], { focus: true });
   });
   for (const t of tabs) t.tabIndex = t === current() ? 0 : -1;
+  mark();
   new ResizeObserver(() => measure(true)).observe(el);
   document.fonts?.ready.then(() => measure(true));
   measure(true);
@@ -235,6 +264,7 @@ export function Group(el) {
 
 export function Chip(el) {
   if (el.hasAttribute('data-glass')) tactile(el);
+  el.prepend(icon('check', 'chip-check'));
   el.addEventListener('click', () => {
     const on = el.getAttribute('aria-pressed') !== 'true';
     el.setAttribute('aria-pressed', String(on));
@@ -251,8 +281,9 @@ export function ActionPill(el, { labels, icons, run }) {
   const drop = h('span', { class: 'pill-drop', 'data-glass': 'tinted', 'aria-hidden': 'true' }, h('span', { class: 'spinner' }));
   el.setAttribute('data-melt', '14');
   el.append(drop, btn);
+  const axis = el.dataset.bud === 'start' ? 'X' : 'Y';
   const bud = new Spring(0, 'spatial', (v) => {
-    drop.style.transform = `translateY(${(1 - v) * 38}px) scale(${clamp(0.35 + v * 0.65, 0, 1.15)})`;
+    drop.style.transform = `translate${axis}(${(1 - v) * 44}px) scale(${clamp(0.35 + v * 0.65, 0, 1.15)})`;
     drop.style.visibility = v < 0.03 ? 'hidden' : 'visible';
   }, 0.002);
   const shake = new Spring(0, 'spatialFast', (v) => (el.style.translate = v ? `${v.toFixed(2)}px 0` : ''), 0.05);
@@ -265,21 +296,22 @@ export function ActionPill(el, { labels, icons, run }) {
     btn.setAttribute('aria-busy', String(next === 'working'));
     btn.setAttribute('aria-disabled', String(next === 'working'));
     bud.set(next === 'working' ? 1 : 0);
-    if (next !== 'idle') announce(labels[next]);
+    if (next !== 'idle') announce(next === 'error' ? `${labels.failed} ${labels.error}` : labels[next]);
   };
   btn.addEventListener('click', async () => {
-    if (state !== 'idle') return;
+    if (state === 'working' || state === 'success') return;
     set('working');
     const started = performance.now();
     try {
       await run();
       await new Promise((r) => setTimeout(r, Math.max(0, 1100 - (performance.now() - started))));
       set('success');
+      setTimeout(() => set('idle'), 1900);
     } catch {
+      // The offer to retry stays until the person takes it.
       set('error');
       shake.kick(900);
     }
-    setTimeout(() => set('idle'), 1900);
   });
   bud.set(0, true);
 }
@@ -377,6 +409,21 @@ export function Slider(el) {
     render(immediate);
     if (!silent) emit(el, 'change', { value });
   };
+  // The thumb leans with the speed of the drag and rights itself when the pointer pauses.
+  const lean = new Spring(0, 'spatialFast', (v) => glass?.tilt(thumb, v), 0.002);
+  let lastX = 0;
+  let lastT = 0;
+  let pause = 0;
+  const leanWith = (e) => {
+    const now = performance.now();
+    const speed = (e.clientX - lastX) / Math.max(4, now - lastT);
+    lastX = e.clientX;
+    lastT = now;
+    if (reduceMotion.matches) return;
+    lean.set(clamp(speed * 0.16, -0.3, 0.3));
+    clearTimeout(pause);
+    pause = setTimeout(() => lean.set(0), 70);
+  };
   const fromPointer = (e, immediate) => {
     const r = body.getBoundingClientRect();
     set(min + clamp((e.clientX - r.left - 14) / (r.width - 28), 0, 1) * (max - min), { immediate });
@@ -388,16 +435,23 @@ export function Slider(el) {
     body.setPointerCapture(e.pointerId);
     el.dataset.dragging = 'true';
     size.set(1.14);
+    lastX = e.clientX;
+    lastT = performance.now();
     fromPointer(e, false);
     thumb.focus({ preventScroll: true });
     e.preventDefault();
   });
-  body.addEventListener('pointermove', (e) => dragging && fromPointer(e, true));
+  body.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    leanWith(e);
+    fromPointer(e, true);
+  });
   for (const type of ['pointerup', 'pointercancel']) {
     body.addEventListener(type, () => {
       dragging = false;
       delete el.dataset.dragging;
       size.set(1);
+      lean.set(0);
     });
   }
   thumb.addEventListener('keydown', (e) => {
@@ -426,6 +480,37 @@ export function Switch(el) {
   }, 0.001);
   input.addEventListener('change', () => pos.set(input.checked ? 1 : 0));
   pos.set(input.checked ? 1 : 0, true);
+  // The knob can be dragged as well as tapped.
+  const track = knob.parentElement;
+  let drag = null;
+  track.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    drag = { x: e.clientX, from: input.checked ? 1 : 0, moved: false };
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 4) return;
+    drag.moved = true;
+    el.dataset.dragging = 'true';
+    pos.set(clamp(drag.from + dx / 24, 0, 1), true);
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    track.addEventListener(type, () => {
+      if (!drag?.moved) return (drag = null);
+      drag = null;
+      delete el.dataset.dragging;
+      const on = pos.value > 0.5;
+      // The click that follows a drag would toggle the switch a second time.
+      el.addEventListener('click', (e) => e.preventDefault(), { once: true, capture: true });
+      if (on === input.checked) pos.set(on ? 1 : 0);
+      else {
+        input.checked = on;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  }
   return {
     set(on) {
       input.checked = on;
@@ -467,7 +552,7 @@ export function Field(el) {
   const { label, helper = '', max } = el.dataset;
   const fid = id('field');
   const input = h('input', { id: fid, class: 'field-input', type: 'text', autocomplete: 'off', placeholder: ' ', maxlength: max, 'aria-describedby': `${fid}-help` });
-  const clear = h('button', { class: 'field-clear', type: 'button', 'data-glass': 'clear', 'aria-label': `Clear ${label.toLowerCase()}` }, icon('close'));
+  const clear = h('button', { class: 'field-clear', type: 'button', 'aria-label': `Clear ${label.toLowerCase()}` }, icon('close'));
   const help = h('span', { id: `${fid}-help`, class: 'field-help', text: helper });
   const count = max ? h('span', { class: 'field-count mono', 'aria-hidden': 'true' }) : null;
   const well = h('div', { class: 'field-well', 'data-plate': true }, h('label', { class: 'field-label', for: fid, text: label }), input, clear);
@@ -512,25 +597,27 @@ export function Field(el) {
 export function SlideConfirm(el, { onConfirm } = {}) {
   const { label, done } = el.dataset;
   const fill = h('span', { class: 'slide-fill', 'data-plate': true });
-  const text = h('span', { class: 'slide-label', text: label });
+  // The thumb bends the instruction as it passes over it.
+  const words = h('span', { 'data-ink': '2', text: label });
+  const text = h('span', { class: 'slide-label' }, words);
   const glyph = icon('chevron_right');
   const thumb = h('button', { class: 'slide-thumb', type: 'button', 'data-glass': 'lens', role: 'slider', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0, 'aria-valuetext': 'Not confirmed' }, glyph);
   el.setAttribute('data-plate', '');
+  el.setAttribute('data-track', '');
   el.append(fill, text, thumb);
   let p = 0;
   let confirmed = false;
   const pos = new Spring(0, 'spatial', (v) => {
-    const x = clamp(v, 0, 1.03) * (el.clientWidth - 56);
+    const room = el.clientWidth - 56;
+    const x = clamp(v * room, -3, room + 3);
     thumb.style.transform = `translateX(${x.toFixed(2)}px)`;
-    fill.style.width = `${x + 52}px`;
-    text.style.setProperty('--cut', `${x + 54}px`);
-    text.style.opacity = confirmed ? '1' : String(clamp(1 - v * 1.3, 0, 1));
+    fill.style.width = `${Math.min(x + 56, el.clientWidth)}px`;
   }, 0.001);
   const reset = () => {
     confirmed = false;
     p = 0;
     delete el.dataset.confirmed;
-    text.textContent = label;
+    words.textContent = label;
     glyph.textContent = 'chevron_right';
     thumb.setAttribute('aria-valuenow', 0);
     thumb.setAttribute('aria-valuetext', 'Not confirmed');
@@ -541,7 +628,7 @@ export function SlideConfirm(el, { onConfirm } = {}) {
     confirmed = true;
     p = 1;
     el.dataset.confirmed = 'true';
-    text.textContent = done;
+    words.textContent = done;
     glyph.textContent = 'check';
     thumb.setAttribute('aria-valuenow', 100);
     thumb.setAttribute('aria-valuetext', done);
@@ -554,6 +641,7 @@ export function SlideConfirm(el, { onConfirm } = {}) {
   thumb.addEventListener('pointerdown', (e) => {
     if (confirmed || e.button) return;
     drag = { x: e.clientX, p };
+    el.dataset.dragging = 'true';
     thumb.setPointerCapture(e.pointerId);
     glass?.ripple(thumb, e.clientX, e.clientY);
   });
@@ -566,6 +654,7 @@ export function SlideConfirm(el, { onConfirm } = {}) {
     thumb.addEventListener(type, () => {
       if (!drag) return;
       drag = null;
+      delete el.dataset.dragging;
       if (p > 0.92) confirm();
       else {
         p = 0;
@@ -592,10 +681,12 @@ export function SlideConfirm(el, { onConfirm } = {}) {
 
 // ── 13. Search: search pill with budding scope droplets and results ─────────────────────────────
 
-export function Search(el, { placeholder, scopes, provider, onSelect }) {
+/** `reveal` shows the pill where it is kept behind a button; `shortcut` gives it the / and K keys. */
+export function Search(el, { placeholder, scopes, provider, onSelect, reveal, onClose, shortcut = false }) {
   const lid = id('results');
   const input = h('input', { class: 'search-input', type: 'text', role: 'combobox', enterkeyhint: 'search', placeholder, 'aria-label': placeholder, 'aria-expanded': 'false', 'aria-controls': lid, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false' });
-  const pill = h('div', { class: 'search-pill', 'data-glass': 'bar' }, icon('search'), input, h('kbd', { class: 'mono', 'aria-hidden': 'true', text: '/' }));
+  const pill = h('div', { class: 'search-pill', 'data-glass': 'bar' }, icon('search'), input, shortcut ? h('kbd', { class: 'mono', 'aria-hidden': 'true', text: '/' }) : null);
+  if (reveal) pill.append(h('button', { class: 'btn btn-icon search-close', type: 'button', 'aria-label': 'Close search', onclick: () => leave() }, icon('close')));
   const chips = scopes.map((s, i) => h('button', { class: 'scope', type: 'button', 'data-glass': i ? 'bar' : 'tinted', 'aria-pressed': String(!i), 'data-id': s.id, text: s.label }));
   el.setAttribute('role', 'search');
   el.setAttribute('data-melt', '12');
@@ -610,10 +701,13 @@ export function Search(el, { placeholder, scopes, provider, onSelect }) {
   let results = [];
   let active = -1;
   let list = null;
+  // The pill rests a little narrower than its place and expands into it.
+  const widen = new Spring(0, 'spatialSlow', (v) => (pill.style.marginInline = `${((1 - v) * 24).toFixed(2)}px`), 0.002);
+  widen.set(0, true);
+  const drop = new Spring(0, 'spatial', (v) => list && (list.style.transform = `translateY(${((1 - v) * -12).toFixed(2)}px)`), 0.002);
   const fade = new Spring(0, 'effectsFast', (v) => {
     if (!list) return;
     list.style.opacity = String(clamp(v, 0, 1));
-    list.style.transform = `translateY(${((1 - clamp(v, 0, 1)) * -8).toFixed(2)}px)`;
     if (v < 0.02 && !open) {
       list.remove();
       list = null;
@@ -648,7 +742,7 @@ export function Search(el, { placeholder, scopes, provider, onSelect }) {
           })
         : [h('div', { class: 'menu-empty', text: 'No designs match. Try a color or a style.' })]),
     );
-    const r = pill.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
     const row = el.querySelector('.scope-row').getBoundingClientRect();
     list.style.left = `${r.left}px`;
     list.style.top = `${row.bottom + 8}px`;
@@ -656,13 +750,24 @@ export function Search(el, { placeholder, scopes, provider, onSelect }) {
     input.setAttribute('aria-expanded', 'true');
     setActive(results.length && input.value.trim() ? 0 : -1);
     fade.set(1);
+    drop.set(1);
   };
+  function leave() {
+    input.value = '';
+    input.blur();
+    setOpen(false);
+    onClose?.();
+  }
   function setOpen(on) {
     if (open === on) return;
     open = on;
     el.dataset.open = String(on);
+    widen.set(on ? 1 : 0);
     buds.forEach((b, i) => setTimeout(() => b.set(open ? 1 : 0), on ? 40 + i * 45 : 0));
-    if (on) refresh();
+    if (on) {
+      drop.set(0, true);
+      refresh();
+    }
     else {
       input.setAttribute('aria-expanded', 'false');
       setActive(-1);
@@ -672,7 +777,9 @@ export function Search(el, { placeholder, scopes, provider, onSelect }) {
   input.addEventListener('focus', () => setOpen(true));
   input.addEventListener('input', () => (open ? refresh() : setOpen(true)));
   el.addEventListener('focusout', (e) => {
-    if (!el.contains(e.relatedTarget)) setOpen(false);
+    if (el.contains(e.relatedTarget)) return;
+    setOpen(false);
+    onClose?.();
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -686,7 +793,7 @@ export function Search(el, { placeholder, scopes, provider, onSelect }) {
       if (input.value) {
         input.value = '';
         refresh();
-      } else input.blur();
+      } else leave();
     }
   });
   for (const chip of chips) {
@@ -701,15 +808,19 @@ export function Search(el, { placeholder, scopes, provider, onSelect }) {
       input.focus();
     });
   }
-  document.addEventListener('keydown', (e) => {
+  const focus = () => {
+    reveal?.();
+    input.focus();
+  };
+  if (shortcut) document.addEventListener('keydown', (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
-      if (app.inert || !el.offsetParent) return;
+      if (app.inert) return;
       e.preventDefault();
-      input.focus();
+      focus();
     }
   });
-  return { input };
+  return { input, focus };
 }
 
 // ── 14. Roll: reel picker ───────────────────────────────────────────────────────────────────────
@@ -732,7 +843,12 @@ export function Reel(el, { columns, format, onChange }) {
       const index = clamp(Math.round(c), 0, state.count - 1);
       if (index !== state.index || !box.hasAttribute('aria-activedescendant')) {
         state.index = index;
-        items.forEach((it, i) => it.setAttribute('aria-selected', String(i === index)));
+        items.forEach((it, i) => {
+          it.setAttribute('aria-selected', String(i === index));
+          // The value in the center is drawn above the bar. The others bend as they roll under it.
+          if (i === index) it.removeAttribute('data-ink');
+          else it.setAttribute('data-ink', '10');
+        });
         box.setAttribute('aria-activedescendant', items[index].id);
         update();
       }
@@ -779,7 +895,7 @@ export function Reel(el, { columns, format, onChange }) {
     },
   };
   el.setAttribute('data-plate', '');
-  el.append(h('div', { class: 'reel-cols' }, h('span', { class: 'reel-lens', 'data-glass': 'lens', 'aria-hidden': 'true' }), ...cols.map((c) => c.box)), out);
+  el.append(h('div', { class: 'reel-cols', 'data-track': true }, h('span', { class: 'reel-lens', 'data-glass': 'lens', 'aria-hidden': 'true' }), ...cols.map((c) => c.box)), out);
   const init = () => {
     cols.forEach((c) => {
       c.go(c.index, false);
@@ -1151,12 +1267,17 @@ export function Accordion(el) {
       set(open, immediate = false) {
         head.setAttribute('aria-expanded', String(open));
         item.dataset.open = String(open);
-        // A closed tile is fully tinted, so it reads as tonal. Open, it clears into frosted glass.
+        // A closed tile is fully tinted, so it reads as tonal. Open, it clears into card glass.
         if (item.dataset.glass) item.dataset.tintAlpha = open ? '' : '1';
         panel.inert = !open;
         height.set(open ? panel.firstElementChild.offsetHeight : 0, immediate);
       },
     };
+    // The answer's height is unknown while its page is hidden, and changes when text wraps anew.
+    new ResizeObserver(() => {
+      const full = panel.firstElementChild.offsetHeight;
+      if (item.dataset.open === 'true' && height.target !== full) height.set(full, true);
+    }).observe(panel.firstElementChild);
     head.addEventListener('click', () => {
       const open = head.getAttribute('aria-expanded') !== 'true';
       if (open && !multiple) for (const other of items) if (other !== it) other.set(false);
@@ -1172,13 +1293,36 @@ export function Accordion(el) {
 
 const toasts = [];
 let fanned = false;
-const lean = new Spring(0, 'spatial', (v) => (app.style.translate = v ? `0 ${v.toFixed(2)}px` : ''), 0.02);
+
+// Over the wallpaper, toasts are overlay glass. Over the playground's tonal sheet, where there is
+// little to bend, they sit on the inverse surface.
+let onGlass = true;
+function dressToast(el) {
+  el.classList.toggle('inverse', !onGlass);
+  if (onGlass) el.dataset.glass = 'overlay';
+  else delete el.dataset.glass;
+}
+export function setToastSurface(glassy) {
+  onGlass = glassy;
+  for (const t of toasts) dressToast(t.el);
+}
+
+// Glass controls near a landing toast lean by a hair. The page itself holds still.
+function nudgeNearby(box) {
+  const r = box.getBoundingClientRect();
+  for (const [el, spring] of leaning) {
+    if (!el.offsetParent) continue;
+    const q = el.getBoundingClientRect();
+    const away = Math.hypot(Math.max(0, q.left - r.right, r.left - q.right), Math.max(0, q.top - r.bottom, r.top - q.bottom));
+    if (away < 240) spring.kick(-34 * (1 - away / 240));
+  }
+}
 
 function layoutToasts() {
   let offset = 0;
   toasts.forEach((t, i) => {
     t.el.style.zIndex = String(100 - i);
-    t.y.set(t.leaving ? t.y.target : fanned ? -offset : -11 * Math.min(i, 3));
+    t.y.set(t.leaving ? t.y.target : fanned ? -offset : -12 * Math.min(i, 3));
     t.s.set(fanned ? 1 : 1 - 0.05 * Math.min(i, 3));
     t.o.set(t.leaving ? 0 : fanned || i < 3 ? 1 : 0);
     t.el.inert = !fanned && i > 0;
@@ -1199,12 +1343,13 @@ export function toast({ title, desc, action, error = false, duration = 4500 }) {
   };
   t.el = h(
     'div',
-    { class: 'toast', role: error ? 'alert' : 'status', 'data-glass': 'toast' },
+    { class: 'toast', role: error ? 'alert' : 'status' },
     icon(error ? 'error' : 'check_circle', 'fill'),
     h('div', { class: 'toast-text' }, h('strong', { text: title }), desc ? h('span', { text: desc }) : null),
     action ? h('button', { class: 'btn btn-sm btn-text toast-action', type: 'button', text: action.label, onclick: () => (action.run(), dismiss()) }) : null,
     h('button', { class: 'btn btn-sm btn-icon toast-close', type: 'button', 'aria-label': 'Dismiss notification', onclick: dismiss }, icon('close')),
   );
+  dressToast(t.el);
   const place = () => (t.el.style.transform = `translate(${t.x.value.toFixed(2)}px, ${t.y.value.toFixed(2)}px) scale(${t.s.value.toFixed(4)})`);
   t.x = new Spring(0, 'spatial', place, 0.05);
   t.y = new Spring(28, 'spatial', place, 0.05);
@@ -1251,7 +1396,7 @@ export function toast({ title, desc, action, error = false, duration = 4500 }) {
   toasts.unshift(t);
   layoutToasts();
   t.run();
-  lean.kick(-36);
+  nudgeNearby(t.el);
   return { dismiss };
 }
 

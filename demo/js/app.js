@@ -10,6 +10,7 @@ import { buildPlayground } from './playground.js';
 const { h, icon } = ui;
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
+const small = matchMedia('(max-width: 767px)');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const store = {
@@ -35,7 +36,17 @@ let favorites = store.get('glg.favorites', []);
 let theme = store.get('glg.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 root.dataset.theme = theme;
 
-const glass = createGlass({ base: $('#base'), over: $('#over'), app: $('#app'), scrim: $('#scrim') });
+// Where glass cannot be drawn, the studio runs on its solid forms and says so.
+const saySolid = () => ui.toast({ title: 'Showing solid surfaces', desc: 'This browser cannot draw real glass.', duration: 9000 });
+const glass = createGlass({
+  base: $('#base'), bars: $('#bars'), over: $('#over'), app: $('#app'), scrim: $('#scrim'),
+  onFail: saySolid,
+  // A device that cannot keep up is offered the solid forms, once, and only while at rest.
+  onSlow() {
+    if (store.get('glg.surfaces', null)) return;
+    ui.toast({ title: 'Glass is running slowly here', desc: 'Solid surfaces will feel smoother on this device.', duration: 12000, action: { label: 'Use solid', run: () => setSurfaces('solid') } });
+  },
+});
 ui.bindGlass(glass);
 
 // ── Artwork ──────────────────────────────────────────────────────────────────────────────────────
@@ -122,8 +133,7 @@ const controls = {
   size: ui.Select($('#size'), { options: EXPORT_SIZES, value: state.size }),
 };
 ui.initToasts();
-// Without WebGL2 the studio runs on solid tonal surfaces, and says so rather than imitating glass.
-if (!glass) ui.toast({ title: 'Showing the solid fallback', desc: 'This browser cannot draw real glass.', duration: 9000 });
+if (!glass) saySolid();
 
 $('#designs').addEventListener('change', (e) => {
   state.design = +e.detail.value;
@@ -252,6 +262,13 @@ function setFavorites(next) {
   favoritesPopover.refresh();
 }
 
+// Removing favorites is easy to undo, so it needs no dialog, only a way back.
+function removeFavorites(which, title, desc) {
+  const before = favorites;
+  setFavorites(favorites.filter((f) => !which(f)));
+  ui.toast({ title, desc, action: { label: 'Undo', run: () => setFavorites(before) } });
+}
+
 function saveFavorite() {
   if (!glass) return;
   const before = favorites;
@@ -273,16 +290,16 @@ const favoritesPopover = ui.Popover(favoritesBtn, {
       h('div', { class: 'fav-grid' }, favorites.map((f) =>
         h('div', { class: 'fav' },
           h('button', { class: 'fav-pick', type: 'button', 'aria-label': `Open ${f.name}`, onclick: () => (api.close(), load(f.state)) }, h('img', { src: f.thumb, alt: '' })),
-          h('button', { class: 'fav-remove', type: 'button', 'aria-label': `Remove ${f.name}`, onclick: () => setFavorites(favorites.filter((o) => o !== f)) }, icon('close')),
+          h('button', { class: 'fav-remove', type: 'button', 'aria-label': `Remove ${f.name}`, onclick: () => removeFavorites((o) => o === f, 'Favorite removed', f.name) }, icon('close')),
         ),
       )),
       h('div', { class: 'popover-foot' },
         h('button', {
           class: 'btn btn-sm btn-text', type: 'button', text: 'Clear favorites',
-          async onclick() {
+          onclick() {
             const n = favorites.length;
-            const ok = await ui.confirmDialog({ title: 'Clear all favorites?', body: `This removes ${n} saved ${n === 1 ? 'wallpaper' : 'wallpapers'} from this browser. It cannot be undone.`, confirm: 'Clear favorites', danger: true });
-            if (ok) setFavorites([]);
+            api.close();
+            removeFavorites(() => true, 'Favorites cleared', `${n} ${n === 1 ? 'wallpaper' : 'wallpapers'} removed`);
           },
         }),
       ),
@@ -305,7 +322,7 @@ async function exportWallpaper() {
 }
 
 ui.ActionPill($('#export'), {
-  labels: { idle: 'Export', working: 'Exporting…', success: 'Exported', error: 'Try again' },
+  labels: { idle: 'Export', working: 'Exporting…', success: 'Exported', error: 'Try again', failed: 'The export failed.' },
   icons: { idle: 'download', working: 'downloading', success: 'check', error: 'error' },
   run: exportWallpaper,
 });
@@ -317,7 +334,17 @@ const catalog = [
   ...PALETTES.map((p, palette) => ({ label: p.label, hint: 'Palette', icon: 'palette', kind: 'palettes', apply: { palette } })),
 ];
 
-ui.Search($('#search'), {
+const topbar = $('#topbar');
+const searchBtn = $('#search-btn');
+const search = ui.Search($('#search'), {
+  shortcut: true,
+  // On small layouts the pill takes the top bar's place while it is open.
+  reveal: () => small.matches && setSearching(true),
+  onClose() {
+    if (topbar.dataset.searching === undefined) return;
+    setSearching(false);
+    searchBtn.focus({ preventScroll: true });
+  },
   placeholder: 'Search designs and palettes',
   scopes: [{ id: 'all', label: 'All' }, { id: 'designs', label: 'Designs' }, { id: 'palettes', label: 'Palettes' }],
   provider(query, scope) {
@@ -329,6 +356,22 @@ ui.Search($('#search'), {
     ui.announce(`Showing ${item.label}`);
   },
 });
+
+function setSearching(on) {
+  topbar.toggleAttribute('data-searching', on);
+  dressTopbar();
+}
+searchBtn.addEventListener('click', () => search.focus());
+
+// Wide layouts float separate pieces of glass across a row that has no surface of its own. Small
+// layouts use one pane of bar glass, so the controls inside it are plain.
+function dressTopbar() {
+  const pane = small.matches && topbar.dataset.searching === undefined;
+  const dress = (el, on) => (on ? (el.dataset.glass = 'bar') : delete el.dataset.glass);
+  dress(topbar, pane);
+  dress($('.brand'), !small.matches);
+  dress($('#top-actions'), !small.matches);
+}
 
 // ── Theme, views, and menus ──────────────────────────────────────────────────────────────────────
 
@@ -348,22 +391,42 @@ function applyTheme(next) {
 }
 
 /** Changes something significant under the four-color sweep, or directly where glass is unavailable. */
-function transition(midpoint, message) {
+function transition(midpoint, message, reverse = false) {
   ui.announce(message);
-  return glass ? glass.sweep({ midpoint }) : Promise.resolve(midpoint());
+  return glass ? glass.sweep({ midpoint, reverse }) : Promise.resolve(midpoint());
 }
 
 const toggleTheme = () => transition(() => applyTheme(theme === 'dark' ? 'light' : 'dark'), `Switching to ${theme === 'dark' ? 'light' : 'dark'} theme`);
 themeBtn.addEventListener('click', toggleTheme);
 
+const dock = $('#dock');
+
 function showView(name) {
   $('#studio').hidden = name !== 'studio';
   $('#playground').hidden = name !== 'playground';
-  $('#tune-btn').hidden = name !== 'studio';
+  root.dataset.view = name;
+  for (const item of dock.children) item.toggleAttribute('aria-current', item.dataset.value === name);
+  dock.querySelector('[aria-current]').setAttribute('aria-current', 'page');
+  ui.setToastSurface(name === 'studio');
   history.replaceState(null, '', name === 'studio' ? location.pathname : '#playground');
   glass?.refresh();
 }
-$('#nav').addEventListener('change', (e) => transition(() => showView(e.detail.value), `Opening the ${e.detail.value}`));
+// The sweep crosses in the direction of travel: forward to the playground, back to the studio.
+function goTo(name) {
+  controls.nav.select(name, { silent: true });
+  return transition(() => showView(name), `Opening the ${name}`, name === 'studio');
+}
+$('#nav').addEventListener('change', (e) => goTo(e.detail.value));
+dock.addEventListener('click', (e) => {
+  const item = e.target.closest('.nav-item');
+  if (item && item.dataset.value !== root.dataset.view) goTo(item.dataset.value);
+});
+
+/** Real glass, or the solid form of every surface. Kept for the next visit. */
+function setSurfaces(name) {
+  store.set('glg.surfaces', name);
+  glass?.setSolid(name === 'solid');
+}
 
 function setMotion(name) {
   setTuning(name);
@@ -377,10 +440,16 @@ const actions = {
   save: saveFavorite,
   reset: () => setView(0, 0, 100),
   palette: () => load({ palette: (state.palette + 1 + Math.floor(Math.random() * (PALETTES.length - 1))) % PALETTES.length }),
-  export: () => $('#export button').click(),
+  export() {
+    // The export button lives in the design settings, so they open to show its progress.
+    setInspector(true);
+    $('#export button').click();
+  },
   theme: () => toggleTheme(),
   fluid: () => setMotion('fluid'),
   calibrated: () => setMotion('calibrated'),
+  glass: () => setSurfaces('glass'),
+  solid: () => setSurfaces('solid'),
 };
 const run = (item) => actions[item.id]?.();
 
@@ -403,6 +472,13 @@ $('#more-btn').addEventListener('click', (e) => {
           { id: 'calibrated', label: 'Calibrated', checked: getTuningName() === 'calibrated' },
         ],
       },
+      glass && !glass.failed ? {
+        label: 'Surfaces', icon: 'layers',
+        children: [
+          { id: 'glass', label: 'Real glass', checked: !glass.solid },
+          { id: 'solid', label: 'Solid', checked: glass.solid },
+        ],
+      } : null,
     ].filter(Boolean),
   });
 });
@@ -418,18 +494,35 @@ ui.contextMenu(board, () => [
 // On small screens the design settings open on request.
 const tuneBtn = $('#tune-btn');
 const inspector = $('#inspector');
-const small = matchMedia('(max-width: 900px)');
-const setInspector = (open) => {
+function setInspector(open) {
   inspector.hidden = small.matches && !open;
+  // On small screens the settings take the place of the tools beneath them.
+  $('#studio').toggleAttribute('data-tuning', small.matches && open);
   tuneBtn.setAttribute('aria-expanded', String(!inspector.hidden));
-};
-tuneBtn.addEventListener('click', () => setInspector(inspector.hidden));
-small.addEventListener('change', () => setInspector(false));
-setInspector(false);
+}
+function closeInspector() {
+  setInspector(false);
+  tuneBtn.focus({ preventScroll: true });
+}
+tuneBtn.addEventListener('click', () => {
+  setInspector(true);
+  $('#inspector-close').focus({ preventScroll: true });
+});
+$('#inspector-close').addEventListener('click', closeInspector);
+inspector.addEventListener('keydown', (e) => e.key === 'Escape' && small.matches && closeInspector());
+
+function layOut() {
+  topbar.removeAttribute('data-searching');
+  dressTopbar();
+  setInspector(false);
+}
+small.addEventListener('change', layOut);
+layOut();
 
 // ── Start ────────────────────────────────────────────────────────────────────────────────────────
 
-buildPlayground({ glass, ui, toggleTheme, families: controls.families });
+buildPlayground({ glass, ui, toggleTheme, openStudio: () => goTo('studio'), families: controls.families });
+if (store.get('glg.surfaces', null) === 'solid') glass?.setSolid(true);
 setMotion(store.get('glg.motion', 'fluid'));
 applyTheme(theme);
 showFavoriteCount();

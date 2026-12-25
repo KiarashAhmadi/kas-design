@@ -36,10 +36,12 @@
   --scrim: rgb(11 21 38 / 0.32);
   --shadow-1: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px 1px rgb(15 23 42 / 0.04);
   --shadow-2: 0 2px 6px rgb(15 23 42 / 0.07), 0 6px 16px rgb(15 23 42 / 0.06);
+  --shadow-3: 0 4px 12px rgb(15 23 42 / 0.08), 0 16px 36px rgb(15 23 42 / 0.1);
+  --shadow-overlay: 0 8px 24px rgb(11 21 38 / 0.1), 0 24px 56px rgb(11 21 38 / 0.14);
   --grade: 0;
   --font: 'Google Sans Flex', 'Google Sans', 'Plus Jakarta Sans', Inter, Roboto, system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'Roboto Mono', ui-monospace, monospace;
-  --track: color-mix(in srgb, var(--sc-high) 80%, transparent);
+  --track: color-mix(in srgb, var(--sc-high) 84%, transparent);
   --row: color-mix(in srgb, var(--sc-lowest) 92%, transparent);
 }
 
@@ -76,7 +78,10 @@
   --scrim: rgb(0 0 0 / 0.54);
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px 1px rgb(0 0 0 / 0.22);
   --shadow-2: 0 3px 8px rgb(0 0 0 / 0.4), 0 8px 20px rgb(0 0 0 / 0.28);
+  --shadow-3: 0 6px 16px rgb(0 0 0 / 0.45), 0 18px 40px rgb(0 0 0 / 0.36);
+  --shadow-overlay: 0 12px 28px rgb(0 0 0 / 0.5), 0 28px 64px rgb(0 0 0 / 0.48);
   --grade: -15;
+  --track: color-mix(in srgb, var(--sc-high) 88%, transparent);
   --row: color-mix(in srgb, var(--sc) 92%, transparent);
 }
 
@@ -188,6 +193,20 @@ p {
   pointer-events: auto !important;
 }
 
+/* Fixed glass: above the page that scrolls beneath it, below its own labels. */
+#bars {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+:root:not([data-view='playground']) #bars {
+  display: none;
+}
+
 /* The overlay canvas sits above the scrim and beneath every overlay's own content. */
 #over {
   pointer-events: none !important;
@@ -202,28 +221,47 @@ p {
   transition: column-rule-color var(--dur-effects) var(--ease-effects);
 }
 
+/* Glass carries the color of its solid form the same way. Tinted glass carries its role color. */
 [data-glass] {
-  column-rule-color: var(--tint, var(--primary));
+  column-rule-color: var(--solid, var(--sc-high));
   color: var(--on-surface);
   transition: color var(--dur-effects-fast) var(--ease-effects-fast), column-rule-color var(--dur-effects) var(--ease-effects);
 }
 
 /* Adaptive ink: the renderer reports whether the backdrop behind a surface is light or dark. */
-[data-glass]:not([data-glass='tinted'], [data-glass='toast'], [data-glass='overlay'])[data-tone='light'] {
+[data-glass]:not([data-glass='tinted'], [data-glass='overlay'])[data-tone='light'] {
   color: #1f1f1f;
 }
 
-[data-glass]:not([data-glass='tinted'], [data-glass='toast'], [data-glass='overlay'])[data-tone='dark'] {
+[data-glass]:not([data-glass='tinted'], [data-glass='overlay'])[data-tone='dark'] {
   color: #f3f6fc;
 }
 
 [data-glass='tinted'] {
+  column-rule-color: var(--tint, var(--primary));
   color: var(--ink, var(--on-primary));
 }
 
-[data-glass='toast'] {
-  --tint: var(--inverse-surface);
-  color: var(--inverse-on-surface);
+.lens,
+.reel-lens {
+  --solid: var(--secondary-container);
+}
+
+.slider-thumb,
+.slide-thumb {
+  --solid: var(--primary);
+}
+
+.slide[data-danger] .slide-thumb {
+  --solid: var(--error);
+}
+
+.switch-knob {
+  --solid: var(--outline);
+}
+
+.switch:has(input:checked) .switch-knob {
+  --solid: var(--on-primary);
 }
 
 /* ── Type and icons ─────────────────────────────────────────────────────────────────────────── */
@@ -291,7 +329,8 @@ p {
 [aria-pressed='true'] > .ms,
 [aria-selected='true'] > .ms,
 [aria-checked='true'] > .ms,
-[aria-current='page'] > .ms {
+.tab:is([aria-selected='true'], [aria-checked='true']) .ms,
+[aria-current='page'] .ms {
   font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
 }
 
@@ -328,7 +367,7 @@ kbd {
   touch-action: manipulation;
 }
 
-/* State layer: 8% on hover, 10% on focus and press. */
+/* State layer: 8% on hover, 10% on focus and press, 16% while dragged. */
 .btn::before,
 .fab::before,
 .pill-btn::before,
@@ -339,7 +378,12 @@ kbd {
 .select-trigger::before,
 .car-nav::before,
 .menu-item::before,
-.acc-head::before {
+.acc-head::before,
+.tab::before,
+.nav-pill::after,
+.slide-thumb::before,
+.slider-thumb::before,
+.switch-knob::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -350,12 +394,35 @@ kbd {
   transition: opacity var(--dur-effects-fast) var(--ease-effects-fast);
 }
 
-:is(.btn, .fab, .pill-btn, .chip, .seg, .scope, .counter-btn, .select-trigger, .car-nav, .acc-head):hover::before {
+:is(.btn, .fab, .pill-btn, .chip, .seg, .tab, .scope, .counter-btn, .select-trigger, .car-nav, .acc-head, .slide-thumb, .slider-thumb):hover::before,
+.switch:hover .switch-knob::before,
+.nav-item:hover .nav-pill::after {
   opacity: 0.08;
 }
 
-:is(.btn, .fab, .pill-btn, .chip, .seg, .scope, .counter-btn, .select-trigger, .car-nav, .menu-item, .acc-head):is(:focus-visible, :active)::before {
+:is(.btn, .fab, .pill-btn, .chip, .seg, .tab, .scope, .counter-btn, .select-trigger, .car-nav, .menu-item, .acc-head, .slide-thumb, .slider-thumb):is(:focus-visible, :active)::before,
+.switch:has(input:focus-visible) .switch-knob::before,
+.nav-item:is(:focus-visible, :active) .nav-pill::after {
   opacity: 0.1;
+}
+
+[data-dragging] :is(.slide-thumb, .slider-thumb, .switch-knob)::before {
+  opacity: 0.16;
+}
+
+/* The light wave that answers a press on every control that is not glass. */
+.ripple {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ripple span {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .btn {
@@ -437,7 +504,6 @@ kbd {
   width: 56px;
   height: 56px;
   border-radius: 16px;
-  font-size: 15px;
 }
 
 .fab .ms {
@@ -459,7 +525,7 @@ kbd {
 }
 
 .pill-btn {
-  height: 44px;
+  height: 48px;
   min-width: 112px;
   padding: 0 22px;
   border-radius: 999px;
@@ -485,10 +551,16 @@ kbd {
   bottom: calc(100% + 4px);
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   visibility: hidden;
+}
+
+/* Beside the pill rather than above it, where the space is. */
+.action-pill[data-bud='start'] .pill-drop {
+  right: calc(100% + 4px);
+  bottom: 4px;
 }
 
 .spinner {
@@ -514,7 +586,7 @@ kbd {
 .group {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   border-radius: 999px;
 }
 
@@ -522,8 +594,13 @@ kbd {
   --plate: var(--sc-high);
 }
 
+/* Coupled glass has no track, so its segments take the full height of the row. */
+.group[data-melt] .seg {
+  height: 40px;
+}
+
 .seg {
-  height: 34px;
+  height: 32px;
   min-width: 40px;
   padding: 0 14px;
   border-radius: 8px;
@@ -566,7 +643,9 @@ kbd {
   border-radius: 999px;
 }
 
-.tabs.solid {
+/* Opaque where there is text or a flat sheet behind the track rather than the wallpaper. */
+#families,
+:root[data-view='playground'] #nav {
   --plate: var(--sc-high);
 }
 
@@ -592,6 +671,12 @@ kbd {
   color: var(--on-surface);
 }
 
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .tab .ms {
   font-size: 18px;
 }
@@ -604,7 +689,7 @@ kbd {
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 11px;
+  padding: 0 12px;
   border-radius: 999px;
   font: 500 12px/1 var(--font);
   letter-spacing: 0.02em;
@@ -639,7 +724,20 @@ kbd {
 
 .chip {
   height: 32px;
-  padding: 0 14px;
+}
+
+/* A filter that is on shows a check, which opens its own space in the chip. */
+.chip .chip-check {
+  width: 0;
+  margin-right: -6px;
+  scale: 0;
+  transition: width var(--dur-spatial-fast) var(--ease-spatial-fast), margin var(--dur-spatial-fast) var(--ease-spatial-fast), scale var(--dur-spatial-fast) var(--ease-spatial-fast);
+}
+
+.chip[aria-pressed='true'] .chip-check {
+  width: 16px;
+  margin-right: 0;
+  scale: 1;
 }
 
 .chip:not([data-glass]) {
@@ -671,11 +769,15 @@ kbd {
   content: 'Glass at rest';
 }
 
-:root[data-render='rendering'] .status::after {
+:root.solid .status::after {
+  content: 'Solid surfaces';
+}
+
+:root[data-render='rendering']:not(.solid) .status::after {
   content: 'Glass rendering';
 }
 
-:root[data-render='rendering'] .status {
+:root[data-render='rendering']:not(.solid) .status {
   background: var(--tertiary-container);
   color: var(--on-tertiary-container);
 }
@@ -698,7 +800,7 @@ kbd {
   position: absolute;
   top: 0;
   left: 0;
-  width: 52px;
+  width: 56px;
   height: 100%;
   border-radius: 999px;
 }
@@ -716,18 +818,12 @@ kbd {
   inset: 0;
   display: grid;
   place-items: center;
-  padding-left: 40px;
   font-weight: 500;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent var(--cut, 54px), #000 calc(var(--cut, 54px) + 10px));
-  mask-image: linear-gradient(to right, transparent var(--cut, 54px), #000 calc(var(--cut, 54px) + 10px));
 }
 
 .slide[data-confirmed] .slide-label {
-  padding: 0 40px 0 0;
   color: var(--on-tertiary-container);
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 .slide-thumb {
@@ -763,7 +859,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 16px 18px;
+  padding: 20px;
   border-radius: 20px;
 }
 
@@ -812,7 +908,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  min-height: 44px;
   cursor: pointer;
   user-select: none;
 }
@@ -826,8 +922,8 @@ kbd {
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
 .check-box::after {
@@ -835,7 +931,7 @@ kbd {
   width: 20px;
   height: 20px;
   border: 2px solid var(--on-surface-variant);
-  border-radius: 5px;
+  border-radius: 4px;
   transition: background-color var(--dur-effects) var(--ease-effects), border-color var(--dur-effects) var(--ease-effects);
 }
 
@@ -874,8 +970,8 @@ kbd {
 
 .check-bloom {
   position: absolute;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   pointer-events: none;
 }
@@ -964,8 +1060,8 @@ kbd {
 }
 
 .counter-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 50%;
 }
@@ -974,7 +1070,7 @@ kbd {
   display: inline-grid;
   place-items: center;
   min-width: 56px;
-  height: 36px;
+  height: 40px;
   padding: 0 12px;
   overflow: hidden;
   border-radius: 999px;
@@ -1062,13 +1158,22 @@ kbd {
   display: grid;
   flex: none;
   place-items: center;
+  position: relative;
   width: 32px;
   height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: none;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
   cursor: pointer;
+}
+
+/* The droplet is small; its touch target is not. */
+.field-clear::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .field-clear .ms {
@@ -1108,6 +1213,7 @@ kbd {
 .search-input {
   flex: 1;
   min-width: 0;
+  text-overflow: ellipsis;
   height: 100%;
   border: 0;
   outline: 0;
@@ -1132,10 +1238,14 @@ kbd {
   color: inherit;
 }
 
+.search-close {
+  display: none;
+}
+
 .scope-row {
   position: absolute;
   top: 60px;
-  left: 20px;
+  left: 28px;
   display: flex;
   gap: 4px;
   pointer-events: none;
@@ -1267,11 +1377,15 @@ kbd {
   min-width: 204px;
   max-width: min(320px, calc(100vw - 24px));
   max-height: min(420px, calc(100vh - 32px));
-  padding: 6px;
+  padding: 8px;
   overflow-y: auto;
   overscroll-behavior: none;
   border-radius: 16px;
   outline: 0;
+}
+
+.menu.search-list {
+  max-width: none;
 }
 
 .menu-item {
@@ -1339,7 +1453,7 @@ kbd {
   width: max-content;
   min-width: 240px;
   max-width: min(380px, calc(100vw - 24px));
-  padding: 18px 20px;
+  padding: 20px;
   border-radius: 20px;
   outline: 0;
 }
@@ -1383,6 +1497,14 @@ kbd {
   margin-top: 8px;
 }
 
+.dialog-actions .btn {
+  height: 48px;
+}
+
+.dialog-actions .btn-text {
+  padding: 0 16px;
+}
+
 /* ── 19. Expand: accordion ──────────────────────────────────────────────────────────────────── */
 
 .accordion {
@@ -1394,17 +1516,16 @@ kbd {
 }
 
 .acc-item {
-  --plate: var(--sc);
-  border-radius: 6px;
+  border-radius: 8px;
   transition: margin var(--dur-spatial-slow) var(--ease-spatial-slow), border-radius var(--dur-spatial-slow) var(--ease-spatial-slow);
 }
 
 .acc-item:first-child {
-  border-radius: 20px 20px 6px 6px;
+  border-radius: 20px 20px 8px 8px;
 }
 
 .acc-item:last-child {
-  border-radius: 6px 6px 20px 20px;
+  border-radius: 8px 8px 20px 20px;
 }
 
 .acc-item[data-open='true'] {
@@ -1431,8 +1552,8 @@ kbd {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  min-height: 54px;
-  padding: 14px 18px;
+  min-height: 56px;
+  padding: 16px 20px;
   border: 0;
   border-radius: inherit;
   background: none;
@@ -1460,7 +1581,7 @@ kbd {
 }
 
 .acc-panel > div {
-  padding: 0 18px 16px;
+  padding: 0 20px 20px;
 }
 
 /* ── 20. Arrive: toasts ─────────────────────────────────────────────────────────────────────── */
@@ -1481,11 +1602,18 @@ kbd {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 13px 10px 13px 16px;
+  padding: 12px 16px;
   border-radius: 16px;
   transform-origin: 50% 100%;
   touch-action: pan-y;
   user-select: none;
+}
+
+/* The inverse surface is opaque, so the page paints it and its shadow falls on the toast behind. */
+.toast.inverse {
+  background: var(--inverse-surface);
+  box-shadow: var(--shadow-overlay);
+  color: var(--inverse-on-surface);
 }
 
 .toast > * {
@@ -1509,17 +1637,28 @@ kbd {
 }
 
 .toast-text span {
+  color: var(--on-surface-variant);
   font-size: 12px;
-  opacity: 0.82;
 }
 
-.toast .btn-text {
+.toast.inverse .toast-text span {
+  color: inherit;
+}
+
+.toast-close {
+  margin-right: -4px;
+}
+
+.toast.inverse .btn-text {
   color: var(--inverse-primary);
 }
 
 .toast :focus-visible {
-  outline-color: var(--inverse-primary);
   box-shadow: none;
+}
+
+.toast.inverse :focus-visible {
+  outline-color: var(--inverse-primary);
 }
 
 /* ── 21. Browse: carousel ───────────────────────────────────────────────────────────────────── */
@@ -1658,12 +1797,21 @@ kbd {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
 }
 
+/* One height for the row's companions; only the search pill stands taller. */
+.top-start,
 .top-end {
-  justify-content: flex-end;
-  gap: 8px;
+  height: 40px;
+  margin-top: 8px;
+}
+
+/* One piece of bar glass, so the buttons inside it are plain. */
+.top-end {
+  justify-self: end;
+  gap: 0;
+  padding: 0 4px;
+  border-radius: 999px;
 }
 
 .brand {
@@ -1687,8 +1835,8 @@ kbd {
 
 .count {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -1px;
+  right: -1px;
   display: grid;
   place-items: center;
   min-width: 18px;
@@ -1727,13 +1875,41 @@ kbd {
   flex-direction: column;
   gap: 16px;
   width: 320px;
-  height: max-content;
-  max-height: calc(100% - 200px);
+  max-height: calc(100% - 184px);
   padding: 20px;
-  overflow-y: auto;
-  overscroll-behavior: none;
   border-radius: 24px;
   box-shadow: var(--shadow-2);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+}
+
+.panel-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-head .btn {
+  margin-right: -8px;
+  color: var(--on-surface-variant);
+}
+
+/* Only the settings scroll. The heading and the export stay in reach. */
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  margin: 0 -20px;
+  padding: 2px 20px;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+.panel-body > * {
+  flex: none;
 }
 
 .panel-group {
@@ -1755,56 +1931,51 @@ kbd {
 .panel-foot {
   display: flex;
   justify-content: flex-end;
-  margin: -6px -8px -8px;
 }
 
-#dock {
+#tools {
   position: absolute;
   right: 16px;
-  bottom: 16px;
+  bottom: 24px;
   left: 16px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   pointer-events: none;
 }
 
-#dock > * {
+#tools > * {
   pointer-events: auto;
 }
 
-.dock-start {
-  justify-self: start;
+#new-btn {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
 }
 
-.dock-mid {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.dock-end {
-  justify-self: end;
+#dock {
+  display: none;
 }
 
 /* ── Playground ─────────────────────────────────────────────────────────────────────────────── */
 
+/* The sheet rests just below the top row, and its scroll area reaches up behind it. */
 #playground {
-  top: 88px;
-  padding: 0 16px 24px;
+  padding: 88px 16px 16px;
   overflow-y: auto;
   overscroll-behavior: none;
 }
 
 .sheet {
-  --plate: var(--sc-low);
+  --plate: var(--sc-lowest);
   display: flex;
   flex-direction: column;
   gap: 24px;
   max-width: 1320px;
   margin: 0 auto;
-  padding: 28px 32px 32px;
+  padding: 32px;
   border-radius: 24px;
 }
 
@@ -1828,13 +1999,6 @@ kbd {
   gap: 16px;
 }
 
-.pg-nav {
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior: none;
-  scrollbar-width: none;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
@@ -1842,14 +2006,15 @@ kbd {
 }
 
 .card {
-  --plate: var(--sc-lowest);
+  --plate: var(--sc-low);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   padding: 20px;
   border-radius: 20px;
-  scroll-margin-top: 16px;
+  box-shadow: var(--shadow-1);
+  scroll-margin: 96px 0;
 }
 
 .card.flash {
@@ -1888,7 +2053,7 @@ kbd {
   gap: 12px;
   min-height: 184px;
   padding: 24px 20px;
-  border-radius: 20px;
+  border-radius: 12px;
 }
 
 .stage.column {
@@ -1978,87 +2143,37 @@ kbd {
   color: var(--on-surface-variant);
 }
 
-/* ── Small layouts ──────────────────────────────────────────────────────────────────────────── */
+/* ── Toasts and the tools ───────────────────────────────────────────────────────────────────── */
+
+/* Where the tools reach the leading corner, toasts sit above them. */
+@media (max-width: 1500px) {
+  :root[data-view='studio'] #toasts {
+    bottom: 80px;
+  }
+}
+
+/* ── Medium layouts ─────────────────────────────────────────────────────────────────────────── */
 
 .only-small {
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   #topbar {
-    grid-template-columns: 1fr auto;
-    gap: 8px 12px;
-  }
-
-  #search {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-
-  .top-start,
-  .top-end {
-    min-height: 40px;
-  }
-
-  .brand-name {
-    display: none;
+    grid-template-columns: auto minmax(0, 480px) auto;
+    justify-content: space-between;
   }
 
   .brand {
     padding: 0 10px;
   }
 
-  .only-small {
-    display: inline-flex;
+  .brand-name {
+    display: none;
   }
 
-  .panel {
-    top: auto;
-    right: 12px;
-    bottom: 148px;
-    left: 12px;
-    width: auto;
-    max-height: 46%;
-  }
-
-  /* The dock becomes two rows: designs above; create, zoom, save, and export below. */
-  #dock {
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
-    grid-template-columns: auto 1fr auto auto;
-    gap: 12px 8px;
-  }
-
-  .dock-mid {
-    display: contents;
-  }
-
-  #designs {
-    grid-row: 1;
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-
-  .dock-start {
-    grid-row: 2;
-    grid-column: 1;
-  }
-
-  #zoom {
-    grid-row: 2;
-    grid-column: 2;
-    justify-self: center;
-  }
-
-  #save-btn {
-    grid-row: 2;
-    grid-column: 3;
-  }
-
-  .dock-end {
-    grid-row: 2;
-    grid-column: 4;
+  #tools {
+    justify-content: flex-start;
   }
 
   .fab-ext {
@@ -2071,12 +2186,247 @@ kbd {
     display: none;
   }
 
-  #playground {
-    top: 136px;
+  .card .fab-ext {
+    width: auto;
+    padding: 0 22px 0 16px;
+    border-radius: 999px;
+  }
+
+  .card .fab-ext span:not(.ms) {
+    display: inline;
+  }
+}
+
+/* ── Small layouts ──────────────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  /* Row heights move up one step for touch. The 56 hero row stays as it is. */
+  .btn,
+  .counter-btn,
+  .counter-value,
+  .select-trigger {
+    height: 48px;
+  }
+
+  .btn-icon,
+  .counter-btn {
+    width: 48px;
+  }
+
+  .btn-sm,
+  .chip,
+  .scope,
+  .seg,
+  .tab {
+    height: 40px;
+  }
+
+  .btn-sm.btn-icon {
+    width: 40px;
+  }
+
+  .group[data-melt] .seg,
+  .menu-item {
+    min-height: 48px;
+  }
+
+  /* A tab answers touches across the full height of its track. */
+  .tab::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .only-small {
+    display: inline-flex;
+  }
+
+  /* One pane of bar glass: a title and plain icon buttons. */
+  #topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 64px;
+    padding: 0 8px 0 20px;
+    border-radius: 999px;
+  }
+
+  #topbar[data-glass] {
+    pointer-events: auto;
+  }
+
+  .top-start,
+  .top-end {
+    height: auto;
+    margin: 0;
     padding: 0;
   }
 
+  .top-start {
+    min-width: 0;
+  }
+
+  .brand {
+    min-width: 0;
+    padding: 0;
+    font-size: 16px;
+  }
+
+  .brand-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #nav,
+  #theme-btn,
+  #search,
+  .search-pill kbd {
+    display: none;
+  }
+
+  /* Search takes the bar's place while it is open. */
+  #topbar[data-searching] {
+    padding: 0;
+  }
+
+  #topbar[data-searching] > :not(#search) {
+    display: none;
+  }
+
+  #topbar[data-searching] #search {
+    display: block;
+  }
+
+  .search-pill {
+    padding-right: 4px;
+  }
+
+  .search-close {
+    display: inline-flex;
+  }
+
+  /* The dock holds the places to go. */
+  #dock {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    height: 64px;
+    border-radius: 999px;
+  }
+
+  .nav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 88px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 16px;
+    background: none;
+    font: 500 12px/1.33 var(--font);
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .nav-pill {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 32px;
+    border-radius: 999px;
+    font-size: 24px;
+  }
+
+  /* The current place: a solid pill that grows from its center. */
+  .nav-pill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--secondary-container);
+    opacity: 0;
+    scale: 0.4 1;
+    transition: scale var(--dur-spatial-fast) var(--ease-spatial-fast), opacity var(--dur-effects-fast) var(--ease-effects-fast);
+  }
+
+  .nav-item[aria-current='page'] .nav-pill::before {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .nav-pill .ms {
+    position: relative;
+    font-size: 24px;
+  }
+
+  .nav-item[aria-current='page'] .ms {
+    color: var(--on-secondary-container);
+  }
+
+  /* Two rows above the dock: tools beside the floating action button, then the designs. */
+  #tools {
+    bottom: 96px;
+    flex-wrap: wrap;
+    gap: 12px 8px;
+  }
+
+  #designs {
+    order: 1;
+    width: 100%;
+  }
+
+  #designs .tab {
+    flex: 1;
+    padding: 0 8px;
+  }
+
+  #zoom {
+    margin-right: 8px;
+  }
+
+  #save-btn {
+    width: 48px;
+    padding: 0;
+  }
+
+  #save-btn span:not(.ms) {
+    display: none;
+  }
+
+  #new-btn {
+    bottom: 152px;
+  }
+
+  #studio[data-tuning] :is(#tools, #new-btn) {
+    visibility: hidden;
+  }
+
+  .panel {
+    top: auto;
+    right: 16px;
+    bottom: 96px;
+    left: 16px;
+    width: auto;
+    max-height: calc(100% - 192px);
+  }
+
+  #playground {
+    padding: 88px 0 0;
+  }
+
   .sheet {
+    min-height: 100%;
     padding: 20px 16px 96px;
     border-radius: 20px 20px 0 0;
   }
@@ -2085,76 +2435,89 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  #toasts {
-    bottom: 16px;
-    left: 16px;
+  /* Centered above the dock, and above the floating action button where there is one. */
+  #toasts,
+  :root[data-view='studio'] #toasts {
+    bottom: 96px;
+    left: 50%;
+    margin-left: calc(min(388px, 100vw - 32px) / -2);
+  }
+
+  :root[data-view='studio'] #toasts {
+    bottom: 224px;
   }
 }
 
-@media (max-width: 520px) {
-  .brand,
-  #theme-btn,
-  #nav .ms,
-  #designs .ms,
-  #zoom .counter-value,
-  #save-btn span:not(.ms) {
+@media (max-width: 385px) {
+  #zoom .counter-value {
     display: none;
   }
-
-  #save-btn {
-    width: 40px;
-    padding: 0;
-  }
-
-  .tab {
-    padding: 0 12px;
-  }
 }
 
-/* ── Fallbacks ──────────────────────────────────────────────────────────────────────────────── */
+/* ── Solid forms ────────────────────────────────────────────────────────────────────────────── */
 
-/* Reduced transparency: the renderer draws glass shapes as solid tonal surfaces; this adds the
-   outline. */
-@media (prefers-reduced-transparency: reduce) {
-  [data-glass]:not([data-glass='tinted'], [data-glass='toast']) {
-    box-shadow: inset 0 0 0 1px var(--outline-variant);
-  }
-}
-
-/* A solid tinted control can match the artwork behind it, so it gets an outline in its own ink. */
-@media (prefers-reduced-transparency: reduce) {
-  [data-glass='tinted'],
-  [data-glass='toast'] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
-  }
-}
-
-/* No WebGL2: the same solid surfaces from plain styles, over a static backdrop. */
-.no-glass body {
-  background: linear-gradient(112deg, #0b57d0 0 22%, #1a73e8 22% 41%, #7cacf8 41% 58%, #f9ab00 58% 66%, #e8f0fe 66%);
-}
-
-.no-glass .status::after {
-  content: 'Solid fallback';
-}
-
-.no-glass [data-plate] {
-  background: var(--plate, var(--sc));
-}
-
-.no-glass [data-plate='art'] {
-  background: var(--sc-highest);
-}
-
-.no-glass [data-glass] {
-  background: var(--sc-high);
+/* Every glass surface has a solid form: the same shape and springs, without transparency. The page
+   uses them while the lenses get ready, when a person asks for less transparency or chooses solid
+   surfaces, and where real glass cannot be drawn. */
+.solid [data-glass]:not([data-glass='tinted'], .lens, .reel-lens, .slider-thumb, .slide-thumb, .switch-knob) {
   box-shadow: inset 0 0 0 1px var(--outline-variant);
 }
 
-.no-glass [data-glass='tinted'],
-.no-glass [data-glass='toast'] {
+.solid [data-glass='overlay'] {
+  background: var(--sc-high);
+  box-shadow: inset 0 0 0 1px var(--outline-variant), var(--shadow-overlay);
+}
+
+/* A solid tinted control can match the artwork behind it, so it gets an outline in its own ink. */
+.solid [data-glass='tinted'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.solid .neck,
+.solid .check-bloom {
+  visibility: hidden;
+}
+
+.solid :is(.tab[aria-selected='true'], .tab[aria-checked='true'], .reel-item[aria-selected='true']) {
+  color: var(--on-secondary-container);
+}
+
+.solid .slide .slide-thumb[data-glass] {
+  color: var(--on-primary);
+}
+
+.solid .slide[data-danger] .slide-thumb[data-glass] {
+  color: var(--on-error);
+}
+
+.solid .slider-thumb {
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+/* Until the canvases are drawing, and where they never will, the page paints its own surfaces. */
+.plain body {
+  background: var(--sc-highest);
+}
+
+/* Without a renderer there is no wallpaper to draw, so a still one takes its place. */
+.no-canvas body {
+  background: linear-gradient(112deg, #0b57d0 0 22%, #1a73e8 22% 41%, #7cacf8 41% 58%, #f9ab00 58% 66%, #e8f0fe 66%);
+}
+
+.plain [data-plate] {
+  background: var(--plate, var(--sc));
+}
+
+.plain [data-plate='art'] {
+  background: var(--sc-highest);
+}
+
+.plain [data-glass] {
+  background: var(--solid, var(--sc-high));
+}
+
+.plain [data-glass='tinted'] {
   background: var(--tint, var(--primary));
-  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

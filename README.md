@@ -18,7 +18,8 @@ python3 -m http.server 8000
 Open http://localhost:8000/demo/ in a current browser.
 
 - **Studio.** Drag to move the wallpaper, scroll or pinch to zoom, and watch every control bend what passes behind it. Change the design and palette, save favorites, and export the wallpaper as a PNG at desktop, phone, or tablet sizes.
-- **Playground.** Try all 22 patterns, each over your wallpaper.
+- **Playground.** Try all 22 patterns, each over your wallpaper. Scroll, and the top row bends the page as it passes beneath.
+- **More options.** Switch the motion between fluid and calibrated, and the surfaces between real glass and their solid forms.
 
 The demo needs WebGL2 for the glass. Without it, and when your system asks for reduced transparency, it shows solid tonal surfaces instead and says so.
 
