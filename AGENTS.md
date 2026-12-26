@@ -13,6 +13,7 @@ The skill loads automatically here through `.agents/skills.json`. In this reposi
 | `llms.txt` | A summary of the skill for agents that find the repository on the web. |
 | `README.md` | The introduction for people. |
 | `decisions.md` | Why things are this way, and what was rejected. |
+| `LICENSE` | The Apache License 2.0 covering this repository. |
 
 **The specification leads and the demo follows.** Where they disagree, the demo is wrong, unless the user decides to change the specification. Change the specification first, then the demo.
 

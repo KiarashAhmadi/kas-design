@@ -55,3 +55,7 @@ The agent chooses the stack that suits your project, writes its own implementati
 The skill does not depend on the demo's source, and nothing built with the skill should either. The demo is one way to meet the specification in a browser; a native app or a different renderer meets it in its own way. If you are building with the skill, watch the demo for the look and the motion, and write your own implementation.
 
 The demo is plain HTML, CSS, and JavaScript modules with no dependencies and no build step. Its code lives in [demo](demo/), and is the only code in this repository.
+
+## License
+
+Copyright 2026 Kiarash Ahmadi. Licensed under the [Apache License 2.0](LICENSE).
